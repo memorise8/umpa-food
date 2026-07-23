@@ -1,0 +1,5 @@
+packages:
+  - "apps/mobile"
+  - "apps/coupang-extension"
+  - "services/api"
+  - "packages/shared"

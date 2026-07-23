@@ -1,0 +1,11 @@
+{
+  "packageManager": "pnpm@10.14.0",
+  "node": "20.20.2",
+  "corepack": "0.34.6",
+  "workspacePackages": [
+    "apps/mobile",
+    "apps/coupang-extension",
+    "services/api",
+    "packages/shared"
+  ]
+}
