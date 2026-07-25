@@ -24,7 +24,7 @@ class ErrorEnvelope(BaseModel):
     error: ErrorBody
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(slots=True)
 class UnsupportedUnitConversionError(Exception):
     from_unit: str
     to_unit: str

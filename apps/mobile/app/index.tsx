@@ -1,12 +1,13 @@
 import { StatusBar } from "expo-status-bar";
+import { Link } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Pressable,
-  SafeAreaView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import {
   checkingConnectionState,
@@ -95,6 +96,11 @@ export default function IndexRoute(): React.ReactElement {
         </View>
 
         <Text style={styles.estimate}>이번 주 예상 식비 예시 {formatKrw(12345)}</Text>
+        <Link href="/settings" asChild>
+          <Pressable style={styles.settingsLink}>
+            <Text style={styles.settingsLinkText}>가족 식단 설정 열기</Text>
+          </Pressable>
+        </Link>
       </View>
     </SafeAreaView>
   );
@@ -157,6 +163,22 @@ const styles = StyleSheet.create({
   safeArea: {
     backgroundColor: colors.surfacePrimary,
     flex: 1,
+  },
+  settingsLink: {
+    alignItems: "center",
+    alignSelf: "flex-start",
+    borderColor: colors.accentPrimary,
+    borderRadius: 24,
+    borderWidth: 1,
+    justifyContent: "center",
+    minHeight: 44,
+    paddingHorizontal: 16,
+  },
+  settingsLinkText: {
+    color: colors.accentPrimary,
+    fontSize: 14,
+    fontWeight: "600",
+    lineHeight: 20,
   },
   statusCard: {
     backgroundColor: colors.surfaceElevated,

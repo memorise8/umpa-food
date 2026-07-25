@@ -1,10 +1,23 @@
-import { healthResponseSchema } from "@umpa-food/shared";
+import {
+  healthResponseSchema,
+  householdPatchSchema,
+  householdResponseSchema,
+  ingredientResponseSchema,
+  recipeDetailResponseSchema,
+  recipeSummaryResponseSchema,
+} from "@umpa-food/shared";
+import type {
+  HouseholdPatch,
+  HouseholdResponse,
+  IngredientResponse,
+  RecipeDetailResponse,
+  RecipeSummaryResponse,
+} from "@umpa-food/shared";
 import ky, { HTTPError, TimeoutError } from "ky";
 import type { KyInstance } from "ky";
 import { z } from "zod";
 
 const apiBaseUrlSchema = z
-  .string()
   .url()
   .refine(
     (value) => {
@@ -127,6 +140,40 @@ export class ApiClient {
         };
       })
       .catch(toApiConnectionState);
+  }
+
+  public async getHousehold(): Promise<HouseholdResponse> {
+    const payload = await this.client.get("api/household").json<unknown>();
+    return householdResponseSchema.parse(payload);
+  }
+
+  public async updateHousehold(
+    input: HouseholdPatch,
+  ): Promise<HouseholdResponse> {
+    const payload = await this.client
+      .patch("api/household", { json: householdPatchSchema.parse(input) })
+      .json<unknown>();
+    return householdResponseSchema.parse(payload);
+  }
+
+  public async listIngredients(): Promise<readonly IngredientResponse[]> {
+    const payload = await this.client.get("api/ingredients").json<unknown>();
+    return ingredientResponseSchema.array().parse(payload);
+  }
+
+  public async getIngredient(id: string): Promise<IngredientResponse> {
+    const payload = await this.client.get(`api/ingredients/${id}`).json<unknown>();
+    return ingredientResponseSchema.parse(payload);
+  }
+
+  public async listRecipes(): Promise<readonly RecipeSummaryResponse[]> {
+    const payload = await this.client.get("api/recipes").json<unknown>();
+    return recipeSummaryResponseSchema.array().parse(payload);
+  }
+
+  public async getRecipe(id: string): Promise<RecipeDetailResponse> {
+    const payload = await this.client.get(`api/recipes/${id}`).json<unknown>();
+    return recipeDetailResponseSchema.parse(payload);
   }
 }
 

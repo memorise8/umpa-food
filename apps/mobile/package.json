@@ -9,6 +9,7 @@
     "export:web": "expo export --platform web --clear",
     "test": "vitest run",
     "test:web:malformed-config": "node test/malformed-config-web.mjs",
+    "test:web:settings-production": "node test/settings-production-web.mjs",
     "typecheck": "tsc --noEmit",
     "config:validate": "expo config --type public"
   },
@@ -21,8 +22,9 @@
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-native": "0.86.0",
-    "react-native-worklets": "0.10.1",
+    "react-native-safe-area-context": "~5.8.0",
     "react-native-web": "^0.21.2",
+    "react-native-worklets": "0.10.1",
     "zod": "^4.4.3"
   },
   "devDependencies": {

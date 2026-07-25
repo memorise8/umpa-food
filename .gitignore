@@ -7,4 +7,5 @@ __pycache__/
 !.env.example
 coverage/
 dist/
+.expo/
 .DS_Store

@@ -9,5 +9,12 @@
     "strict": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["app/**/*.ts", "app/**/*.tsx", "src/**/*.ts", "test/**/*.ts"]
+  "include": [
+    "app/**/*.ts",
+    "app/**/*.tsx",
+    "src/**/*.ts",
+    "test/**/*.ts",
+    ".expo/types/**/*.ts",
+    "expo-env.d.ts"
+  ]
 }
