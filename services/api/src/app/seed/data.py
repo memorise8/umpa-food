@@ -12,6 +12,11 @@ class IngredientSeed:
     unit: str
     price_krw: int
     allergens: tuple[str, ...] = ()
+    grams_per_piece: float | None = None
+    shelf_life_days: int | None = None
+    storage_type: str = "pantry"
+    default_package_size: float = 500.0
+    default_package_unit: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,27 +78,71 @@ REQUIRED_RECIPE_NAMES: Final[tuple[str, ...]] = (
 )
 INGREDIENTS: Final[tuple[IngredientSeed, ...]] = (
     IngredientSeed("rice", "밥", "곡류", "g", 3000),
-    IngredientSeed("egg", "달걀", "단백질", "개", 6500, ("egg",)),
+    IngredientSeed(
+        "egg",
+        "달걀",
+        "단백질",
+        "개",
+        6500,
+        ("egg",),
+        default_package_size=10.0,
+    ),
+    IngredientSeed(
+        "onion",
+        "양파",
+        "채소",
+        "개",
+        1000,
+        grams_per_piece=200.0,
+        shelf_life_days=30,
+        default_package_size=1.0,
+        default_package_unit="개",
+    ),
     IngredientSeed("kimchi", "김치", "반찬", "g", 12000),
     IngredientSeed("vegetables", "혼합 채소", "채소", "g", 4500),
     IngredientSeed("beef", "소고기", "육류", "g", 16000),
     IngredientSeed("pork", "돼지고기", "육류", "g", 12000),
     IngredientSeed("chicken", "닭고기", "육류", "g", 11000),
     IngredientSeed("fish", "생선", "수산물", "g", 9000, ("fish",)),
-    IngredientSeed("tofu", "두부", "단백질", "모", 2000, ("soy",)),
+    IngredientSeed(
+        "tofu",
+        "두부",
+        "단백질",
+        "모",
+        2000,
+        ("soy",),
+        default_package_size=1.0,
+    ),
     IngredientSeed("noodles", "면", "면류", "g", 3500, ("wheat",)),
     IngredientSeed("sauce", "한식 소스", "조미료", "g", 3500, ("soy", "wheat")),
     IngredientSeed("rice-cake", "떡", "곡류", "g", 3000),
-    IngredientSeed("bread", "식빵", "곡류", "장", 3000, ("wheat", "milk", "egg")),
+    IngredientSeed(
+        "bread",
+        "식빵",
+        "곡류",
+        "장",
+        3000,
+        ("wheat", "milk", "egg"),
+        default_package_size=10.0,
+    ),
     IngredientSeed("tuna", "참치캔", "수산물", "g", 3600, ("fish",)),
     IngredientSeed("pasta", "파스타면", "면류", "g", 3800, ("wheat",)),
     IngredientSeed("tomato", "토마토소스", "소스", "g", 4000),
     IngredientSeed("dumpling", "만두", "냉동식품", "g", 6500, ("wheat", "soy", "egg")),
-    IngredientSeed("cheese", "치즈", "유제품", "장", 4000, ("milk",)),
+    IngredientSeed(
+        "cheese",
+        "치즈",
+        "유제품",
+        "장",
+        4000,
+        ("milk",),
+        default_package_size=10.0,
+    ),
     IngredientSeed("seaweed", "미역", "건어물", "g", 4500),
     IngredientSeed("fish-cake", "어묵", "수산물", "g", 3500, ("fish", "wheat")),
 )
 _CATALOG: Final = {item.canonical_name: item for item in INGREDIENTS}
+_RECIPE_QUANTITY_BY_UNIT: Final = {"g": 200.0, "개": 4.0, "모": 2.0, "장": 4.0}
 
 
 _BASES: Final = {
@@ -131,7 +180,14 @@ def _recipe(name: str, index: int) -> RecipeSeed:
     )
     return RecipeSeed(
         name,
-        tuple(RecipeIngredientSeed(item, 200, _CATALOG[item].unit) for item in base),
+        tuple(
+            RecipeIngredientSeed(
+                item,
+                _RECIPE_QUANTITY_BY_UNIT[_CATALOG[item].unit],
+                _CATALOG[item].unit,
+            )
+            for item in base
+        ),
         meals,
         15 + index % 5 * 10,
         "easy",

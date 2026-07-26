@@ -204,6 +204,33 @@ def test_planner_api_returns_typed_errors_for_invalid_lock_and_budget(
     assert over_budget.json()["error"]["code"] == "OVER_BUDGET"
 
 
+def test_generate_rejects_non_monday_week_start_at_request_boundary(
+    planner_api: PlannerApiFixture,
+) -> None:
+    # Given
+    tuesday = date(2026, 7, 28)
+
+    # When
+    response = planner_api.client.post(
+        "/api/meal-plans/generate",
+        json={"week_start": tuesday.isoformat()},
+    )
+
+    # Then
+    assert response.status_code == 422
+    assert response.json()["error"] == {
+        "code": "VALIDATION_ERROR",
+        "message": "Request validation failed",
+        "details": [
+            {
+                "field": "body",
+                "message": "week_start must be a Monday",
+                "type": "invalid_week_start",
+            }
+        ],
+    }
+
+
 def test_demo_household_cannot_read_foreign_plan(
     planner_api: PlannerApiFixture,
 ) -> None:

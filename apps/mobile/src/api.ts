@@ -1,17 +1,44 @@
 import {
+  generateMealPlanRequestSchema,
   healthResponseSchema,
   householdPatchSchema,
   householdResponseSchema,
   ingredientResponseSchema,
+  mealPlanOptimizationResponseSchema,
+  mealPlanResponseSchema,
+  pantryItemCreateSchema,
+  pantryItemPatchSchema,
+  pantryItemResponseSchema,
+  plannedMealPatchSchema,
+  plannedMealResponseSchema,
+  purchaseCreateSchema,
+  purchaseRecordResponseSchema,
   recipeDetailResponseSchema,
   recipeSummaryResponseSchema,
+  shoppingListCreateSchema,
+  shoppingListItemPatchSchema,
+  shoppingListItemResponseSchema,
+  shoppingListResponseSchema,
 } from "@umpa-food/shared";
 import type {
+  GenerateMealPlanRequest,
   HouseholdPatch,
   HouseholdResponse,
   IngredientResponse,
+  MealPlanOptimizationResponse,
+  MealPlanResponse,
+  PantryItemCreate,
+  PantryItemPatch,
+  PantryItemResponse,
+  PlannedMealPatch,
+  PlannedMealResponse,
+  PurchaseCreate,
+  PurchaseRecordResponse,
   RecipeDetailResponse,
   RecipeSummaryResponse,
+  ShoppingListCreate,
+  ShoppingListItemResponse,
+  ShoppingListResponse,
 } from "@umpa-food/shared";
 import ky, { HTTPError, TimeoutError } from "ky";
 import type { KyInstance } from "ky";
@@ -69,6 +96,18 @@ export type ApiConfigResolution =
   | { readonly config: ApiConfiguration; readonly kind: "ready" }
   | Extract<ApiConnectionState, { readonly kind: "configuration" }>;
 
+export type PantryInputState =
+  | { readonly kind: "valid"; readonly quantity: number }
+  | {
+      readonly kind: "invalid";
+      readonly message: "수량은 0보다 큰 숫자로 입력해 주세요.";
+    };
+
+export type PantryRequestError = {
+  readonly kind: "offline" | "server";
+  readonly message: string;
+};
+
 export const checkingConnectionState: ApiConnectionState = {
   detail: "연결 상태를 확인하고 있어요.",
   kind: "checking",
@@ -112,6 +151,32 @@ export const toApiConnectionState = (error: unknown): ApiConnectionState => {
       detail: "연결 상태를 확인한 뒤,\n다시 시도해 주세요.",
     kind: "offline",
     title: "서버에 연결할 수 없어요",
+  };
+};
+
+export const toPantryInputState = (value: string): PantryInputState => {
+  const quantity = Number(value.trim());
+  if (Number.isFinite(quantity) && quantity > 0) {
+    return { kind: "valid", quantity };
+  }
+  return {
+    kind: "invalid",
+    message: "수량은 0보다 큰 숫자로 입력해 주세요.",
+  };
+};
+
+export const toPantryRequestError = (
+  error: unknown,
+): PantryRequestError => {
+  if (error instanceof HTTPError) {
+    return {
+      kind: "server",
+      message: "요청을 처리하지 못했어요. 입력 내용을 확인하고 다시 시도해 주세요.",
+    };
+  }
+  return {
+    kind: "offline",
+    message: "인터넷 연결을 확인하고 다시 시도해 주세요.",
   };
 };
 
@@ -166,6 +231,78 @@ export class ApiClient {
     return ingredientResponseSchema.parse(payload);
   }
 
+  public async listPantryItems(): Promise<readonly PantryItemResponse[]> {
+    const payload = await this.client.get("api/pantry").json<unknown>();
+    return pantryItemResponseSchema.array().parse(payload);
+  }
+
+  public async createPantryItem(
+    input: PantryItemCreate,
+  ): Promise<PantryItemResponse> {
+    const payload = await this.client
+      .post("api/pantry", { json: pantryItemCreateSchema.parse(input) })
+      .json<unknown>();
+    return pantryItemResponseSchema.parse(payload);
+  }
+
+  public async updatePantryItem(
+    id: string,
+    input: PantryItemPatch,
+  ): Promise<PantryItemResponse> {
+    const payload = await this.client
+      .patch(`api/pantry/${id}`, { json: pantryItemPatchSchema.parse(input) })
+      .json<unknown>();
+    return pantryItemResponseSchema.parse(payload);
+  }
+
+  public async deletePantryItem(id: string): Promise<void> {
+    await this.client.delete(`api/pantry/${id}`);
+  }
+
+  public async generateMealPlan(
+    input: GenerateMealPlanRequest,
+  ): Promise<MealPlanResponse> {
+    const payload = await this.client
+      .post("api/meal-plans/generate", {
+        json: generateMealPlanRequestSchema.parse(input),
+      })
+      .json<unknown>();
+    return mealPlanResponseSchema.parse(payload);
+  }
+
+  public async getMealPlan(id: string): Promise<MealPlanResponse> {
+    const payload = await this.client.get(`api/meal-plans/${id}`).json<unknown>();
+    return mealPlanResponseSchema.parse(payload);
+  }
+
+  public async optimizeMealPlan(
+    id: string,
+  ): Promise<MealPlanOptimizationResponse> {
+    const payload = await this.client
+      .post(`api/meal-plans/${id}/optimize`, { json: {} })
+      .json<unknown>();
+    return mealPlanOptimizationResponseSchema.parse(payload);
+  }
+
+  public async lockPlannedMeal(id: string): Promise<PlannedMealResponse> {
+    const payload = await this.client
+      .post(`api/planned-meals/${id}/lock`)
+      .json<unknown>();
+    return plannedMealResponseSchema.parse(payload);
+  }
+
+  public async replacePlannedMeal(
+    id: string,
+    input: PlannedMealPatch,
+  ): Promise<PlannedMealResponse> {
+    const payload = await this.client
+      .patch(`api/planned-meals/${id}`, {
+        json: plannedMealPatchSchema.parse(input),
+      })
+      .json<unknown>();
+    return plannedMealResponseSchema.parse(payload);
+  }
+
   public async listRecipes(): Promise<readonly RecipeSummaryResponse[]> {
     const payload = await this.client.get("api/recipes").json<unknown>();
     return recipeSummaryResponseSchema.array().parse(payload);
@@ -174,6 +311,46 @@ export class ApiClient {
   public async getRecipe(id: string): Promise<RecipeDetailResponse> {
     const payload = await this.client.get(`api/recipes/${id}`).json<unknown>();
     return recipeDetailResponseSchema.parse(payload);
+  }
+
+  public async createShoppingList(
+    mealPlanId: string,
+    input: ShoppingListCreate,
+  ): Promise<ShoppingListResponse> {
+    const payload = await this.client
+      .post(`api/meal-plans/${mealPlanId}/shopping-list`, {
+        json: shoppingListCreateSchema.parse(input),
+      })
+      .json<unknown>();
+    return shoppingListResponseSchema.parse(payload);
+  }
+
+  public async getShoppingList(id: string): Promise<ShoppingListResponse> {
+    const payload = await this.client
+      .get(`api/shopping-lists/${id}`)
+      .json<unknown>();
+    return shoppingListResponseSchema.parse(payload);
+  }
+
+  public async updateShoppingItem(
+    id: string,
+    checked: boolean,
+  ): Promise<ShoppingListItemResponse> {
+    const payload = await this.client
+      .patch(`api/shopping-list-items/${id}`, {
+        json: shoppingListItemPatchSchema.parse({ checked }),
+      })
+      .json<unknown>();
+    return shoppingListItemResponseSchema.parse(payload);
+  }
+
+  public async recordPurchase(
+    input: PurchaseCreate,
+  ): Promise<PurchaseRecordResponse> {
+    const payload = await this.client
+      .post("api/purchases", { json: purchaseCreateSchema.parse(input) })
+      .json<unknown>();
+    return purchaseRecordResponseSchema.parse(payload);
   }
 }
 

@@ -40,22 +40,6 @@ def pantry_api(tmp_path: Path) -> Iterator[PantryApiFixture]:
     engine = create_engine(database_url, connect_args={"check_same_thread": False})
     factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
     seed_database(factory)
-    with factory.begin() as session:
-        session.add(
-            Ingredient(
-                canonical_name="onion",
-                display_name_ko="양파",
-                category="채소",
-                default_unit="개",
-                grams_per_piece=200,
-                storage_type="pantry",
-                default_package_size=1,
-                default_package_unit="개",
-                default_price_krw=1000,
-                aliases=["양파"],
-                allergen_tags=[],
-            )
-        )
     with factory() as session:
         household_id = session.scalar(select(Household.id))
         ingredient_ids = dict(
@@ -75,6 +59,47 @@ def pantry_api(tmp_path: Path) -> Iterator[PantryApiFixture]:
         )
 
     engine.dispose()
+
+
+def test_seeded_onion_is_exposed_and_piece_quantity_normalizes(
+    pantry_api: PantryApiFixture,
+) -> None:
+    # Given
+    ingredients_response = pantry_api.client.get("/api/ingredients")
+    onion = next(
+        ingredient
+        for ingredient in ingredients_response.json()
+        if ingredient["canonical_name"] == "onion"
+    )
+
+    # When
+    pantry_response = pantry_api.client.post(
+        "/api/pantry",
+        json={
+            "household_id": pantry_api.household_id,
+            "ingredient_id": onion["id"],
+            "quantity": 3,
+            "unit": "개",
+            "storage_location": "room",
+        },
+    )
+
+    # Then
+    assert ingredients_response.status_code == 200
+    assert onion["display_name_ko"] == "양파"
+    assert onion["category"] == "채소"
+    assert onion["default_unit"] == "개"
+    assert onion["grams_per_piece"] == 200.0
+    assert onion["shelf_life_days"] == 30
+    assert onion["storage_type"] == "pantry"
+    assert onion["default_package_size"] == 1.0
+    assert onion["default_package_unit"] == "개"
+    assert onion["default_price_krw"] == 1000
+    assert onion["aliases"] == ["양파"]
+    assert onion["allergen_tags"] == []
+    assert pantry_response.status_code == 201
+    assert pantry_response.json()["normalized_quantity"] == 3
+    assert pantry_response.json()["normalized_unit"] == "개"
 
 
 @pytest.mark.parametrize(

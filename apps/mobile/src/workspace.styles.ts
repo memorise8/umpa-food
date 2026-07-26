@@ -1,0 +1,123 @@
+import { StyleSheet } from "react-native";
+
+import {
+  colors,
+  interaction,
+  radii,
+  sizes,
+  spacing,
+  typography,
+} from "./theme";
+
+export const workspaceStyles = StyleSheet.create({
+  actionRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
+  button: {
+    alignItems: "center",
+    backgroundColor: colors.accentPrimary,
+    borderRadius: radii.pill,
+    justifyContent: "center",
+    minHeight: sizes.action,
+    paddingHorizontal: spacing.md,
+  },
+  buttonDanger: { backgroundColor: colors.statusError },
+  buttonDisabled: { opacity: interaction.disabledOpacity },
+  buttonOutline: {
+    backgroundColor: colors.surfaceElevated,
+    borderColor: colors.borderDefault,
+    borderWidth: sizes.stroke,
+  },
+  buttonText: {
+    color: colors.surfaceElevated,
+    ...typography.action,
+  },
+  buttonTextOutline: { color: colors.textPrimary },
+  card: {
+    backgroundColor: colors.surfaceElevated,
+    borderColor: colors.borderDefault,
+    borderRadius: radii.card,
+    borderWidth: sizes.stroke,
+    gap: spacing.md,
+    padding: spacing.lg,
+  },
+  choice: {
+    alignItems: "center",
+    borderColor: colors.borderDefault,
+    borderRadius: radii.pill,
+    borderWidth: sizes.stroke,
+    justifyContent: "center",
+    minHeight: sizes.choice,
+    paddingHorizontal: spacing.md,
+  },
+  choiceSelected: {
+    backgroundColor: colors.accentPrimary,
+    borderColor: colors.accentPrimary,
+  },
+  choiceText: { color: colors.textPrimary, ...typography.label },
+  choiceTextSelected: { color: colors.surfaceElevated },
+  description: { color: colors.textSecondary, ...typography.body },
+  error: {
+    color: colors.statusError,
+    ...typography.label,
+  },
+  eyebrow: {
+    color: colors.accentPrimary,
+    ...typography.label,
+    fontWeight: "700",
+  },
+  field: { gap: spacing.xs },
+  fieldGrid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  fieldGrow: { flexBasis: sizes.fieldMinWidth, flexGrow: 1 },
+  heading: {
+    color: colors.textPrimary,
+    ...typography.display,
+  },
+  input: {
+    backgroundColor: colors.surfaceElevated,
+    borderColor: colors.borderDefault,
+    borderRadius: radii.field,
+    borderWidth: sizes.stroke,
+    color: colors.textPrimary,
+    ...typography.body,
+    minHeight: sizes.action,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  itemMeta: { color: colors.textSecondary, ...typography.label },
+  itemTitle: {
+    color: colors.textPrimary,
+    ...typography.itemTitle,
+  },
+  label: {
+    color: colors.textPrimary,
+    ...typography.label,
+  },
+  page: {
+    alignSelf: "center",
+    gap: spacing.lg,
+    maxWidth: sizes.contentMaxWidth,
+    width: "100%",
+  },
+  pressed: { opacity: interaction.pressedOpacity },
+  safeArea: { backgroundColor: colors.surfacePrimary, flex: 1 },
+  scrollContent: { flexGrow: 1, padding: spacing.lg },
+  section: { gap: spacing.md },
+  sectionTitle: {
+    color: colors.textPrimary,
+    ...typography.sectionTitle,
+  },
+  tab: {
+    alignItems: "center",
+    borderBottomColor: colors.borderDefault,
+    borderBottomWidth: sizes.tabStroke,
+    flex: 1,
+    minHeight: sizes.action,
+    justifyContent: "center",
+  },
+  tabActive: { borderBottomColor: colors.accentPrimary },
+  tabRow: { flexDirection: "row" },
+  tabText: {
+    color: colors.textSecondary,
+    ...typography.action,
+  },
+  tabTextActive: { color: colors.accentPrimary },
+});

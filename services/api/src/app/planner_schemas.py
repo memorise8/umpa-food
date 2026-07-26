@@ -1,14 +1,27 @@
 from datetime import date
+from typing import Self
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+from pydantic_core import PydanticCustomError
 
-from app.meal_plan_schemas import MealPlanDayResponse, MealSlot
+from app.meal_plan_schemas import (
+    INVALID_WEEK_CODE,
+    INVALID_WEEK_MESSAGE,
+    MealPlanDayResponse,
+    MealSlot,
+)
 
 
 class GenerateMealPlanRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     week_start: date
+
+    @model_validator(mode="after")
+    def validate_week_start(self) -> Self:
+        if self.week_start.weekday() != 0:
+            raise PydanticCustomError(INVALID_WEEK_CODE, INVALID_WEEK_MESSAGE)
+        return self
 
 
 class OptimizeMealPlanRequest(BaseModel):
