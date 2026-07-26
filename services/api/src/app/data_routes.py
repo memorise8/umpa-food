@@ -23,6 +23,9 @@ from app.models import (
     RecipeIngredient,
     UserPreference,
 )
+from app.pantry_routes import create_pantry_router
+from app.planner_routes import create_planner_router
+from app.shopping_routes import create_shopping_router
 
 
 def create_data_router(factory: sessionmaker[Session]) -> APIRouter:
@@ -30,6 +33,9 @@ def create_data_router(factory: sessionmaker[Session]) -> APIRouter:
     router.include_router(_create_household_router(factory))
     router.include_router(_create_ingredient_router(factory))
     router.include_router(_create_recipe_router(factory))
+    router.include_router(create_pantry_router(factory))
+    router.include_router(create_planner_router(factory))
+    router.include_router(create_shopping_router(factory))
     return router
 
 

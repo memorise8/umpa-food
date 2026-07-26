@@ -1,4 +1,3 @@
-from dataclasses import dataclass
 from http import HTTPStatus
 
 from fastapi import FastAPI, Request
@@ -6,6 +5,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, JsonValue
 from starlette.exceptions import HTTPException
+
+from app.services.meal_plans import (
+    HouseholdServingsMismatchError,
+    LockedMealMutationError,
+)
+from app.services.planner_api import OverBudgetError, PlannerResourceNotFoundError
 
 type ErrorDetails = dict[str, JsonValue] | list[dict[str, JsonValue]]
 
@@ -24,10 +29,13 @@ class ErrorEnvelope(BaseModel):
     error: ErrorBody
 
 
-@dataclass(slots=True)
 class UnsupportedUnitConversionError(Exception):
-    from_unit: str
-    to_unit: str
+    __slots__ = ("from_unit", "to_unit")
+
+    def __init__(self, from_unit: str, to_unit: str) -> None:
+        self.from_unit = from_unit
+        self.to_unit = to_unit
+        super().__init__(from_unit, to_unit)
 
     def __str__(self) -> str:
         return f"unsupported conversion from {self.from_unit} to {self.to_unit}"
@@ -71,6 +79,77 @@ def install_error_handlers(app: FastAPI) -> None:
                 details={
                     "from_unit": exception.from_unit,
                     "to_unit": exception.to_unit,
+                },
+            )
+        )
+        return JSONResponse(
+            status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
+            content=envelope.model_dump(),
+        )
+
+    @app.exception_handler(PlannerResourceNotFoundError)
+    async def handle_resource_not_found(
+        _request: Request,
+        exception: PlannerResourceNotFoundError,
+    ) -> JSONResponse:
+        envelope = ErrorEnvelope(
+            error=ErrorBody(
+                code="NOT_FOUND",
+                message="Resource not found",
+                details={"reason": str(exception)},
+            )
+        )
+        return JSONResponse(
+            status_code=HTTPStatus.NOT_FOUND,
+            content=envelope.model_dump(),
+        )
+
+    @app.exception_handler(LockedMealMutationError)
+    async def handle_locked_meal(
+        _request: Request,
+        exception: LockedMealMutationError,
+    ) -> JSONResponse:
+        envelope = ErrorEnvelope(
+            error=ErrorBody(
+                code="LOCKED_MEAL",
+                message="Locked meal cannot be replaced",
+                details={"planned_meal_id": exception.planned_meal_id},
+            )
+        )
+        return JSONResponse(
+            status_code=HTTPStatus.CONFLICT,
+            content=envelope.model_dump(),
+        )
+
+    @app.exception_handler(OverBudgetError)
+    async def handle_over_budget(
+        _request: Request,
+        exception: OverBudgetError,
+    ) -> JSONResponse:
+        envelope = ErrorEnvelope(
+            error=ErrorBody(
+                code="OVER_BUDGET",
+                message="No feasible meal plan fits the weekly budget",
+                details={"weekly_budget_krw": exception.weekly_budget_krw},
+            )
+        )
+        return JSONResponse(
+            status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
+            content=envelope.model_dump(),
+        )
+
+    @app.exception_handler(HouseholdServingsMismatchError)
+    async def handle_servings_mismatch(
+        _request: Request,
+        exception: HouseholdServingsMismatchError,
+    ) -> JSONResponse:
+        envelope = ErrorEnvelope(
+            error=ErrorBody(
+                code="HOUSEHOLD_SERVINGS_MISMATCH",
+                message="Servings must match household member count",
+                details={
+                    "expected_servings": exception.expected_servings,
+                    "requested_servings": exception.requested_servings,
                 },
             )
         )
