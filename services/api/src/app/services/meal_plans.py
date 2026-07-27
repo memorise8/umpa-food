@@ -12,6 +12,7 @@ from app.models import (
     MealPlan,
     MealPlanDay,
     PlannedMeal,
+    ShoppingList,
     UserPreference,
 )
 
@@ -34,6 +35,7 @@ class RecipeCandidate:
     cooking_minutes: int
     allergens: frozenset[str]
     ingredient_names: frozenset[str]
+    catalog_key: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,6 +76,25 @@ class LockedMealMutationError(Exception):
 
     def __str__(self) -> str:
         return f"planned meal {self.planned_meal_id} is locked"
+
+
+type MealPlanRegenerationBlockReason = Literal["locked_meals", "shopping_list"]
+
+
+class MealPlanRegenerationBlockedError(Exception):
+    __slots__ = ("meal_plan_id", "reason")
+
+    def __init__(
+        self,
+        meal_plan_id: str,
+        reason: MealPlanRegenerationBlockReason,
+    ) -> None:
+        self.meal_plan_id = meal_plan_id
+        self.reason = reason
+        super().__init__(meal_plan_id, reason)
+
+    def __str__(self) -> str:
+        return f"meal plan {self.meal_plan_id} cannot be regenerated: {self.reason}"
 
 
 class NaivePlanningMomentError(Exception):
@@ -127,7 +148,7 @@ def eligible_recipes(request: RecipeEligibilityRequest) -> RecipeEligibilityResu
                 and _normalized(candidate.allergens).isdisjoint(restricted_allergens)
                 and _normalized(candidate.ingredient_names).isdisjoint(disliked)
             ),
-            key=lambda candidate: candidate.recipe_id,
+            key=lambda candidate: candidate.catalog_key or candidate.recipe_id,
         )
     )
     if candidates:
@@ -142,6 +163,31 @@ def create_meal_plan(
 ) -> str:
     with factory.begin() as session:
         household = session.scalars(select(Household).where(Household.id == household_id)).one()
+        existing = session.scalar(
+            select(MealPlan).where(
+                MealPlan.household_id == household_id,
+                MealPlan.week_start == contract.week_start,
+            )
+        )
+        if existing is not None:
+            shopping_list_id = session.scalar(
+                select(ShoppingList.id).where(ShoppingList.meal_plan_id == existing.id).limit(1)
+            )
+            if shopping_list_id is not None:
+                raise MealPlanRegenerationBlockedError(existing.id, "shopping_list")
+            locked_meal_id = session.scalar(
+                select(PlannedMeal.id)
+                .join(MealPlanDay)
+                .where(
+                    MealPlanDay.meal_plan_id == existing.id,
+                    PlannedMeal.locked.is_(True),
+                )
+                .limit(1)
+            )
+            if locked_meal_id is not None:
+                raise MealPlanRegenerationBlockedError(existing.id, "locked_meals")
+            session.delete(existing)
+            session.flush()
         expected_servings = session.scalars(
             select(UserPreference.member_count).where(UserPreference.household_id == household_id)
         ).one()

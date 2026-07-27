@@ -1,9 +1,12 @@
+from typing import Final
+
 from ortools.sat.python import cp_model
 
-from app.meal_plan_schemas import MealPlanContract, MealSlot
+from app.meal_plan_schemas import DAYS_PER_WEEK, MealPlanContract, MealSlot
 from app.services.optimization_common import (
     PlanningSlot,
     candidate_cost,
+    candidate_sort_key,
     planned_meal,
     planning_slots,
 )
@@ -14,6 +17,9 @@ from app.services.optimization_models import (
     SolverOutcome,
     SolverPlan,
 )
+
+DETERMINISTIC_SEARCH_LIMIT: Final = 1.5
+FIXED_SEARCH_SEED: Final = 0
 
 
 def solve_with_cp_sat(request: OptimizationRequest) -> SolverOutcome:
@@ -33,16 +39,19 @@ def solve_with_cp_sat(request: OptimizationRequest) -> SolverOutcome:
             variables[slot_index, candidate.recipe.recipe_id] for candidate in slot.candidates
         )
     _add_adjacency_constraints(model, slots, variables)
-    model.add(
-        sum(
-            candidate.estimated_cost_krw * variables[slot_index, candidate.recipe.recipe_id]
-            for slot_index, slot in enumerate(slots)
-            for candidate in slot.candidates
+    for week_index in range(request.period_weeks):
+        model.add(
+            sum(
+                candidate.estimated_cost_krw * variables[slot_index, candidate.recipe.recipe_id]
+                for slot_index, slot in enumerate(slots)
+                if slot.day_offset // DAYS_PER_WEEK == week_index
+                for candidate in slot.candidates
+            )
+            <= request.weekly_budget_krw
         )
-        <= request.weekly_budget_krw
-    )
     protein_variables = _add_protein_constraint(model, request, slots, variables)
-    recipe_ids = sorted({candidate.recipe.recipe_id for candidate in request.candidates})
+    ranked_candidates = sorted(request.candidates, key=candidate_sort_key)
+    recipe_ids = [candidate.recipe.recipe_id for candidate in ranked_candidates]
     repeated = {}
     for recipe_id in recipe_ids:
         recipe_variables = [
@@ -64,12 +73,33 @@ def solve_with_cp_sat(request: OptimizationRequest) -> SolverOutcome:
         + request.config.weights.repetition * tie_scale * sum(repeated.values())
         - request.config.weights.protein * tie_scale * sum(protein_variables.values())
     )
+    model.add_decision_strategy(
+        [
+            variables[slot_index, candidate.recipe.recipe_id]
+            for slot_index, slot in enumerate(slots)
+            for candidate in sorted(slot.candidates, key=candidate_sort_key)
+        ],
+        cp_model.CHOOSE_FIRST,
+        cp_model.SELECT_MAX_VALUE,
+    )
+    model.add_decision_strategy(
+        list(repeated.values()),
+        cp_model.CHOOSE_FIRST,
+        cp_model.SELECT_MIN_VALUE,
+    )
+    model.add_decision_strategy(
+        list(protein_variables.values()),
+        cp_model.CHOOSE_FIRST,
+        cp_model.SELECT_MAX_VALUE,
+    )
     solver = cp_model.CpSolver()
-    solver.parameters.random_seed = request.config.random_seed
+    solver.parameters.random_seed = FIXED_SEARCH_SEED
     solver.parameters.num_search_workers = 1
+    solver.parameters.max_deterministic_time = DETERMINISTIC_SEARCH_LIMIT
     solver.parameters.max_time_in_seconds = request.config.max_time_seconds
+    solver.parameters.search_branching = cp_model.FIXED_SEARCH
     status = solver.solve(model)
-    if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+    if status not in (cp_model.FEASIBLE, cp_model.OPTIMAL):
         return SolverFailure(reason=SolverFailureReason.NO_FEASIBLE_SOLUTION)
     meals = tuple(
         planned_meal(
@@ -86,6 +116,7 @@ def solve_with_cp_sat(request: OptimizationRequest) -> SolverOutcome:
     return SolverPlan(
         plan=MealPlanContract(
             week_start=request.week_start,
+            period_weeks=request.period_weeks,
             member_count=request.member_count,
             meals=meals,
         )

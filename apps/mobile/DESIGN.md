@@ -73,17 +73,17 @@ Cards use a 24px radius and padding; pill actions use a 24px radius, fields use 
 - **Fields**: 48px labeled inputs; storage uses three explicit choice controls rather than a hidden picker.
 - **Accessibility**: quantity error is visible Korean text and announced politely; destructive actions always open an inline confirmation before the API request.
 
-### One-week generation panel
+### Planning-period generation panel
 
-- **Structure**: Monday week start, household constraint summary, confirmation panel, loading state, and generated cost summary.
+- **Structure**: one-week/four-week choice, Monday week start, household constraint summary, confirmation panel, loading state, and generated cost summary.
 - **States**: ready, confirmation, generating, generated calendar, empty response, offline error, and server error.
 - **Safety**: generation requires confirmation and the action is disabled while a request is active, preventing duplicate submission.
-- **Scope**: no four-week navigation, shopping, or purchase controls appear.
+- **Scope**: four-week plans expose one seven-day page at a time; shopping and purchase behavior is unchanged.
 
-### Weekly meal calendar and recipe detail
+### Meal calendar and recipe detail
 
-- **Structure**: one cost/cooking summary followed by seven date cards; every date card exposes breakfast, lunch, and dinner as selectable 48px rows. Recipe detail appears inline below the calendar to preserve one document scroll owner.
-- **States**: 21-slot ready view, detail loading, detail ready, locked, replacement confirmation/cancel, optimizing, optimized, and retryable optimization failure.
+- **Structure**: one cost/cooking summary followed by seven date cards; four-week plans add previous/next controls and a visible week position. Every date card exposes breakfast, lunch, and dinner as selectable 48px rows. Recipe detail appears inline below the calendar to preserve one document scroll owner.
+- **States**: 21-slot visible page, four-week pages 1–4, detail loading, detail ready, locked, replacement confirmation/cancel, optimizing, optimized, and retryable optimization failure.
 - **Summary**: total cooking minutes are derived from the visible recipe catalog; estimated cost, weekly budget, and signed budget variance remain grouped as one status region.
 - **Safety**: lock and optimize actions are disabled while a request is active. A failed or infeasible optimization keeps the last visible plan intact and exposes a Korean retry action.
 - **Accessibility**: every slot label names weekday, meal time, and recipe; selected/locked/busy states are programmatic; status and error regions announce politely; focus stays on the same document after inline state changes.
@@ -91,8 +91,9 @@ Cards use a 24px radius and padding; pill actions use a 24px radius, fields use 
 ### Shopping category, item, and purchase editor
 
 - **Structure**: one estimate/budget summary precedes category groups; each ingredient card names pantry use, required amount, shortage, package rounding, purchase amount, excluded keywords, and estimate before its check control and actual-price editor.
-- **States**: create, loading, ready, checked readback, invalid actual price, purchase saving, purchased, and retryable offline/server error.
+- **States**: create, loading, ready, checked readback, invalid actual price, purchase saving, purchased, price-history readback, pantry expiry risk, and retryable offline/server error.
 - **Summary**: the immutable server estimate remains visible beside a clearly labeled actual-price forecast and signed weekly-budget delta.
+- **History**: after an actual purchase, the same document shows recent Korean price records and deterministic expired/three-day pantry waste signals without retailer or live-price calls.
 - **Safety**: shopping-list and purchase idempotency keys are stable per plan/item; request refs block rapid duplicate presses; invalid or negative KRW never reaches the API.
 - **Scope**: no cart, order, retailer, or payment actions appear.
 - **Accessibility**: category headings are real headers; check controls expose checked/busy/disabled state; actual-price fields use numeric input mode and visible Korean validation; live regions announce persistence and purchase outcomes.
@@ -101,7 +102,7 @@ Cards use a 24px radius and padding; pill actions use a 24px radius, fields use 
 
 Retry is a native press interaction only. There are no non-essential animations, so reduced-motion users receive the same information without a transition.
 Settings save and retry use native press feedback only; saving state changes the button copy and completion state is announced.
-Pantry saves, delete confirmation, and weekly generation use the same opacity-only press feedback and live-region state announcements.
+Pantry saves, delete confirmation, period choice, calendar navigation, and generation use the same opacity-only press feedback and live-region state announcements.
 Shopping check-off and purchase submission use opacity-only press feedback; successful readback and reconciled forecast changes are announced without moving focus.
 
 ## 7. Depth & Surface

@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import Final
 
-from app.meal_plan_schemas import DAY_COUNT, MealSlot, PlannedMealContract
+from app.meal_plan_schemas import DAYS_PER_WEEK, MealSlot, PlannedMealContract
 from app.services.meal_plans import (
     EligibleRecipeCandidates,
     InfeasibleRecipeEligibility,
@@ -22,9 +22,19 @@ class PlanningSlot:
 
 
 def planning_slots(request: OptimizationRequest) -> tuple[PlanningSlot, ...] | None:
+    expected_coordinates = {
+        (request.week_start + timedelta(days=day_offset), slot)
+        for day_offset in range(request.period_weeks * DAYS_PER_WEEK)
+        for slot in SLOT_ORDER
+    }
+    locked_coordinates = {(locked.plan_date, locked.slot) for locked in request.locked_meals}
+    if len(locked_coordinates) != len(request.locked_meals) or not locked_coordinates.issubset(
+        expected_coordinates
+    ):
+        return None
     by_id = {candidate.recipe.recipe_id: candidate for candidate in request.candidates}
     slots: list[PlanningSlot] = []
-    for day_offset in range(DAY_COUNT):
+    for day_offset in range(request.period_weeks * DAYS_PER_WEEK):
         plan_date = request.week_start + timedelta(days=day_offset)
         for slot in SLOT_ORDER:
             result = eligible_recipes(
@@ -32,7 +42,10 @@ def planning_slots(request: OptimizationRequest) -> tuple[PlanningSlot, ...] | N
                     plan_date=plan_date,
                     slot=slot,
                     preferences=request.preferences,
-                    candidates=tuple(candidate.recipe for candidate in request.candidates),
+                    candidates=tuple(
+                        candidate.recipe
+                        for candidate in sorted(request.candidates, key=candidate_sort_key)
+                    ),
                 )
             )
             match result:
@@ -100,4 +113,17 @@ def candidate_cost(
         + candidate.waste_score * weights.waste
         + candidate.recipe.cooking_minutes * weights.time
         - candidate.protein_score * weights.protein
+    )
+
+
+def candidate_sort_key(
+    candidate: OptimizationCandidate,
+) -> tuple[int, int, str, tuple[str, ...], tuple[str, ...], str]:
+    return (
+        candidate.estimated_cost_krw,
+        candidate.recipe.cooking_minutes,
+        candidate.protein_food,
+        tuple(sorted(candidate.recipe.ingredient_names)),
+        tuple(sorted(slot.value for slot in candidate.recipe.meal_types)),
+        candidate.recipe.catalog_key or candidate.recipe.recipe_id,
     )

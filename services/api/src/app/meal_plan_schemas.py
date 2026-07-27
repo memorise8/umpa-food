@@ -1,11 +1,12 @@
 from datetime import date, timedelta
 from enum import StrEnum
-from typing import Final, Self
+from typing import Final, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
 
-DAY_COUNT: Final = 7
+DAYS_PER_WEEK: Final = 7
+DAY_COUNT: Final = DAYS_PER_WEEK
 INVALID_WEEK_CODE: Final = "invalid_week_start"
 INVALID_WEEK_MESSAGE: Final = "week_start must be a Monday"
 INVALID_SLOTS_CODE: Final = "invalid_meal_slots"
@@ -36,8 +37,9 @@ class MealPlanContract(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     week_start: date
+    period_weeks: Literal[1, 4] = 1
     member_count: int = Field(ge=1, le=20)
-    meals: tuple[PlannedMealContract, ...] = Field(min_length=21, max_length=21)
+    meals: tuple[PlannedMealContract, ...]
 
     @model_validator(mode="after")
     def validate_week_contract(self) -> Self:
@@ -45,11 +47,11 @@ class MealPlanContract(BaseModel):
             raise PydanticCustomError(INVALID_WEEK_CODE, INVALID_WEEK_MESSAGE)
         expected = {
             (self.week_start + timedelta(days=offset), slot)
-            for offset in range(DAY_COUNT)
+            for offset in range(self.period_weeks * DAYS_PER_WEEK)
             for slot in MealSlot
         }
         actual = {(meal.plan_date, meal.slot) for meal in self.meals}
-        if actual != expected:
+        if actual != expected or len(self.meals) != len(expected):
             raise PydanticCustomError(
                 INVALID_SLOTS_CODE,
                 INVALID_SLOTS_MESSAGE,

@@ -33,7 +33,7 @@ def create_planner_router(factory: sessionmaker[Session]) -> APIRouter:
         status_code=HTTPStatus.CREATED,
     )
     def post_generate(payload: GenerateMealPlanRequest) -> MealPlanApiResponse:
-        generated = generate_plan(factory, payload.week_start)
+        generated = generate_plan(factory, payload.week_start, payload.period_weeks)
         return read_plan(factory, generated.meal_plan_id)
 
     @router.get("/meal-plans/{meal_plan_id}")

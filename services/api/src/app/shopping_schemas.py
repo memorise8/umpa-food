@@ -1,6 +1,7 @@
 from datetime import datetime
+from enum import StrEnum
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, PastDatetime
 
 
 class ShoppingListCommand(BaseModel):
@@ -19,7 +20,7 @@ class PurchaseCommand(BaseModel):
     unit: str = Field(min_length=1, max_length=20)
     actual_price_krw: int = Field(ge=0)
     idempotency_key: str = Field(min_length=1, max_length=120)
-    purchased_at: AwareDatetime
+    purchased_at: PastDatetime
 
 
 class ShoppingListItemResponse(BaseModel):
@@ -69,3 +70,40 @@ class PurchaseRecordResponse(BaseModel):
     actual_price_krw: int
     idempotency_key: str
     purchased_at: datetime
+
+
+class PantryWasteStatus(StrEnum):
+    EXPIRED = "expired"
+    EXPIRING_SOON = "expiring_soon"
+
+
+class PriceHistoryPurchaseResponse(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    id: str
+    ingredient_id: str
+    ingredient_name: str
+    quantity: float = Field(gt=0)
+    unit: str
+    actual_price_krw: int = Field(ge=0)
+    purchased_at: datetime
+
+
+class PantryWasteSignalResponse(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    item_id: str
+    ingredient_id: str
+    ingredient_name: str
+    quantity: float = Field(gt=0)
+    unit: str
+    expires_at: datetime
+    status: PantryWasteStatus
+
+
+class PriceHistoryResponse(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    as_of: datetime
+    purchases: list[PriceHistoryPurchaseResponse]
+    pantry_signals: list[PantryWasteSignalResponse]

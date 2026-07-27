@@ -42,6 +42,7 @@ describe("pantry and one-week generation flow", () => {
                 days: [],
                 household_id: household.id,
                 id: "plan-1",
+                period_weeks: 1,
                 summary: {
                   estimated_cost_krw: 120_000,
                   remaining_budget_krw: 80_000,

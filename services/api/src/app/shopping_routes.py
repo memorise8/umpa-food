@@ -3,6 +3,7 @@ from http import HTTPStatus
 from uuid import UUID
 
 from fastapi import APIRouter
+from pydantic import AwareDatetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload, sessionmaker
 
@@ -13,8 +14,10 @@ from app.services.planner_api import (
     demo_household,
     owned_plan,
 )
+from app.services.price_history import get_price_history
 from app.services.shopping import create_shopping_list, record_purchase
 from app.shopping_schemas import (
+    PriceHistoryResponse,
     PurchaseCommand,
     PurchaseRecordResponse,
     ShoppingListCommand,
@@ -90,6 +93,12 @@ def create_shopping_router(factory: sessionmaker[Session]) -> APIRouter:
                 .order_by(PurchaseRecord.purchased_at.desc(), PurchaseRecord.id.desc())
             ).all()
             return [_purchase_response(purchase) for purchase in purchases]
+
+    @router.get("/price-history")
+    def get_household_price_history(as_of: AwareDatetime) -> PriceHistoryResponse:
+        with factory() as session:
+            household, _preference = demo_household(session)
+            return get_price_history(session, household.id, as_of)
 
     return router
 

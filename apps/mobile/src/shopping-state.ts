@@ -1,4 +1,6 @@
 import type {
+  PantryWasteStatus,
+  PriceSource,
   ShoppingListItemResponse,
   ShoppingListResponse,
 } from "@umpa-food/shared";
@@ -60,3 +62,31 @@ export function formatQuantity(value: number): string {
     maximumFractionDigits: 2,
   }).format(value);
 }
+
+export function priceSourceLabel(source: PriceSource): string {
+  switch (source) {
+    case "household_median":
+      return "우리 집 최근 90일 중간값";
+    case "demo_median":
+      return "전체 데모 중간값";
+    case "seed":
+      return "초기 기준가";
+    default:
+      return assertNever(source);
+  }
+}
+
+export function wasteStatusLabel(status: PantryWasteStatus): string {
+  switch (status) {
+    case "expired":
+      return "소비기한 지남";
+    case "expiring_soon":
+      return "3일 안에 소비 권장";
+    default:
+      return assertNever(status);
+  }
+}
+
+const assertNever = (value: never): never => {
+  throw new TypeError(`Unexpected shopping history variant: ${String(value)}`);
+};

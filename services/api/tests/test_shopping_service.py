@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import select
@@ -178,3 +178,74 @@ def test_actual_purchase_becomes_household_price_observation(
             4,
             "개",
         )
+
+
+def test_demo_median_precedes_seed_price_with_distinct_fixture_values(
+    shopping_fixture: ShoppingFixture,
+) -> None:
+    # Given: whole-demo observations and a deliberately different seed price
+    with shopping_fixture.factory.begin() as session:
+        onion = session.scalars(
+            select(Ingredient).where(Ingredient.canonical_name == "onion")
+        ).one()
+        onion.default_price_krw = 9_999
+        onion.prices.append(
+            IngredientPrice(
+                price_krw=800,
+                package_size=4,
+                package_unit="개",
+                source="demo",
+                observed_at=datetime(2025, 1, 1, tzinfo=UTC),
+            )
+        )
+
+    # When: the first shopping list has no household purchase history
+    shopping_list = create_list(shopping_fixture)
+
+    # Then: the normalized whole-demo median, not the seed, prices the package
+    onion_item = next(
+        item for item in shopping_list.items if item.ingredient.canonical_name == "onion"
+    )
+    assert (onion_item.estimated_price_krw, onion_item.price_source) == (
+        1_200,
+        "demo_median",
+    )
+
+
+def test_household_median_uses_inclusive_90_day_boundary_deterministically(
+    shopping_fixture: ShoppingFixture,
+) -> None:
+    # Given: two recent household prices, one exactly on the boundary, and one stale
+    initial = create_list(shopping_fixture)
+    onion_item = next(item for item in initial.items if item.ingredient.canonical_name == "onion")
+    as_of = datetime(2026, 7, 27, 12, tzinfo=UTC)
+    purchases = (
+        ("boundary", 1_000, as_of - timedelta(days=90)),
+        ("recent", 3_000, as_of - timedelta(days=1)),
+        ("stale", 99, as_of - timedelta(days=90, seconds=1)),
+    )
+    for key, price, purchased_at in purchases:
+        record_purchase(
+            shopping_fixture.factory,
+            PurchaseCommand(
+                shopping_list_item_id=onion_item.id,
+                quantity=4,
+                unit="개",
+                actual_price_krw=price,
+                idempotency_key=f"purchase-{key}",
+                purchased_at=purchased_at,
+            ),
+        )
+
+    # When: equivalent lists are repriced from the same fixed observation set
+    first = create_list(shopping_fixture, "repriced-a", as_of)
+    second = create_list(shopping_fixture, "repriced-b", as_of)
+
+    # Then: the inclusive boundary participates, stale data does not, and output is stable
+    first_onion = next(item for item in first.items if item.ingredient.canonical_name == "onion")
+    second_onion = next(item for item in second.items if item.ingredient.canonical_name == "onion")
+    assert (first_onion.estimated_price_krw, first_onion.price_source) == (
+        4_000,
+        "household_median",
+    )
+    assert second_onion.estimated_price_krw == first_onion.estimated_price_krw

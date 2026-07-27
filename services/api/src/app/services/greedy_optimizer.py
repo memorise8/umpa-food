@@ -1,10 +1,11 @@
 from collections import Counter
 from dataclasses import dataclass
 
-from app.meal_plan_schemas import MealPlanContract
+from app.meal_plan_schemas import DAYS_PER_WEEK, MealPlanContract
 from app.services.optimization_common import (
     PlanningSlot,
     candidate_cost,
+    candidate_sort_key,
     planned_meal,
     planning_slots,
 )
@@ -23,7 +24,7 @@ class _SearchState:
     selected: list[OptimizationCandidate]
     counts: Counter[str]
     protein_foods: set[str]
-    cost_krw: int = 0
+    weekly_costs_krw: list[int]
     visited_nodes: int = 0
 
 
@@ -44,7 +45,12 @@ def solve_greedily(request: OptimizationRequest) -> SolverOutcome:
     if slots is None:
         return SolverFailure(reason=SolverFailureReason.FALLBACK_INFEASIBLE)
     problem = _SearchProblem(request=request, slots=slots)
-    state = _SearchState(selected=[], counts=Counter(), protein_foods=set())
+    state = _SearchState(
+        selected=[],
+        counts=Counter(),
+        protein_foods=set(),
+        weekly_costs_krw=[0] * request.period_weeks,
+    )
     if not _search(problem, state, 0):
         return SolverFailure(reason=SolverFailureReason.FALLBACK_INFEASIBLE)
     meals = tuple(
@@ -54,6 +60,7 @@ def solve_greedily(request: OptimizationRequest) -> SolverOutcome:
     return SolverPlan(
         plan=MealPlanContract(
             week_start=request.week_start,
+            period_weeks=request.period_weeks,
             member_count=request.member_count,
             meals=meals,
         )
@@ -70,15 +77,19 @@ def _search(
     if state.visited_nodes >= problem.request.config.greedy_node_limit:
         return False
     slot = problem.slots[index]
+    needs_protein_variety = len(state.protein_foods) < problem.request.config.minimum_protein_foods
     ordered = sorted(
         slot.candidates,
         key=lambda candidate: (
+            needs_protein_variety and candidate.protein_food in state.protein_foods,
             candidate_cost(candidate, problem.request)
             + state.counts[candidate.recipe.recipe_id] * problem.request.config.weights.repetition,
-            candidate.recipe.recipe_id,
+            candidate_sort_key(candidate),
         ),
     )
     for candidate in ordered:
+        if state.visited_nodes >= problem.request.config.greedy_node_limit:
+            return False
         state.visited_nodes += 1
         context = _SelectionContext(
             problem=problem,
@@ -91,10 +102,11 @@ def _search(
         state.counts[recipe_id] += 1
         previous_foods = set(state.protein_foods)
         state.protein_foods.add(candidate.protein_food)
-        state.cost_krw += candidate.estimated_cost_krw
+        week_index = slot.day_offset // DAYS_PER_WEEK
+        state.weekly_costs_krw[week_index] += candidate.estimated_cost_krw
         if _search(problem, state, index + 1):
             return True
-        state.cost_krw -= candidate.estimated_cost_krw
+        state.weekly_costs_krw[week_index] -= candidate.estimated_cost_krw
         state.protein_foods.clear()
         state.protein_foods.update(previous_foods)
         state.counts[recipe_id] -= 1
@@ -110,8 +122,17 @@ def _can_select(
     recipe_id = candidate.recipe.recipe_id
     if state.selected and state.selected[-1].recipe.recipe_id == recipe_id:
         return False
+    next_index = context.index + 1
+    if next_index < len(context.problem.slots):
+        next_candidates = context.problem.slots[next_index].candidates
+        if all(item.recipe.recipe_id == recipe_id for item in next_candidates):
+            return False
     request = context.problem.request
-    if state.cost_krw + candidate.estimated_cost_krw > request.weekly_budget_krw:
+    week_index = context.problem.slots[context.index].day_offset // DAYS_PER_WEEK
+    if (
+        state.weekly_costs_krw[week_index] + candidate.estimated_cost_krw
+        > request.weekly_budget_krw
+    ):
         return False
     possible_foods = state.protein_foods | {candidate.protein_food}
     for remaining_slot in context.problem.slots[context.index + 1 :]:

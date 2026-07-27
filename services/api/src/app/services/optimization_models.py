@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from enum import StrEnum
 from math import isfinite
-from typing import Final
+from typing import Final, Literal
 
 from app.meal_plan_schemas import MealPlanContract, MealSlot
 from app.services.meal_plans import EligibilityPreferences, RecipeCandidate
@@ -107,6 +107,7 @@ class OptimizationRequest:
     breakfast_simple: bool
     preferences: EligibilityPreferences
     candidates: tuple[OptimizationCandidate, ...]
+    period_weeks: Literal[1, 4] = 1
     locked_meals: tuple[LockedMeal, ...] = ()
     config: OptimizationConfig = field(default_factory=OptimizationConfig)
 

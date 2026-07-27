@@ -7,12 +7,13 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from pydantic import JsonValue
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.main import create_app
+from app.meal_plan_schemas import PlannedMealResponse
 from app.models import Household, MealPlan, User
+from app.planner_schemas import MealPlanApiResponse, MealPlanOptimizationResponse
 from app.seed import seed_database
 
 WEEK_START = date(2026, 7, 27)
@@ -40,20 +41,18 @@ def planner_api(tmp_path: Path) -> Iterator[PlannerApiFixture]:
     engine.dispose()
 
 
-def _generate(client: TestClient) -> dict[str, JsonValue]:
+def _generate(client: TestClient) -> MealPlanApiResponse:
     response = client.post(
         "/api/meal-plans/generate",
         json={"week_start": WEEK_START.isoformat()},
     )
     assert response.status_code == 201
-    return response.json()
+    return MealPlanApiResponse.model_validate(response.json())
 
 
-def _friday_dinner(plan: dict[str, JsonValue]) -> dict[str, JsonValue]:
-    days = plan["days"]
-    assert isinstance(days, list)
-    friday = next(day for day in days if day["plan_date"] == "2026-07-31")
-    return next(meal for meal in friday["meals"] if meal["slot"] == "dinner")
+def _friday_dinner(plan: MealPlanApiResponse) -> PlannedMealResponse:
+    friday = next(day for day in plan.days if day.plan_date == date(2026, 7, 31))
+    return next(meal for meal in friday.meals if meal.slot == "dinner")
 
 
 def test_generate_get_lock_and_optimize_preserves_friday_dinner(
@@ -62,9 +61,9 @@ def test_generate_get_lock_and_optimize_preserves_friday_dinner(
     # Given
     planner_client = planner_api.client
     generated = _generate(planner_client)
-    plan_id = generated["id"]
+    plan_id = generated.id
     friday_dinner = _friday_dinner(generated)
-    lock_response = planner_client.post(f"/api/planned-meals/{friday_dinner['id']}/lock")
+    lock_response = planner_client.post(f"/api/planned-meals/{friday_dinner.id}/lock")
 
     # When
     optimized = planner_client.post(f"/api/meal-plans/{plan_id}/optimize", json={})
@@ -74,17 +73,16 @@ def test_generate_get_lock_and_optimize_preserves_friday_dinner(
     assert lock_response.status_code == 200
     assert optimized.status_code == 200
     assert readback.status_code == 200
-    assert len(readback.json()["days"]) == 7
-    assert sum(len(day["meals"]) for day in readback.json()["days"]) == 21
-    assert _friday_dinner(readback.json()) == {
-        **friday_dinner,
-        "locked": True,
-    }
+    readback_plan = MealPlanApiResponse.model_validate(readback.json())
+    optimized_plan = MealPlanOptimizationResponse.model_validate(optimized.json())
+    assert len(readback_plan.days) == 7
+    assert sum(len(day.meals) for day in readback_plan.days) == 21
+    assert _friday_dinner(readback_plan) == friday_dinner.model_copy(update={"locked": True})
     assert (
-        optimized.json()["meal_plan"]["summary"]["estimated_cost_krw"]
-        <= (optimized.json()["meal_plan"]["summary"]["weekly_budget_krw"])
+        optimized_plan.meal_plan.summary.estimated_cost_krw
+        <= optimized_plan.meal_plan.summary.weekly_budget_krw
     )
-    assert isinstance(optimized.json()["differences"], list)
+    assert isinstance(optimized_plan.differences, list)
 
 
 def test_shopping_purchase_flow_is_idempotent_and_updates_forecast(
@@ -93,8 +91,8 @@ def test_shopping_purchase_flow_is_idempotent_and_updates_forecast(
     # Given
     planner_client = planner_api.client
     plan = _generate(planner_client)
-    plan_id = plan["id"]
-    first_recipe_id = plan["days"][0]["meals"][0]["recipe_id"]
+    plan_id = plan.id
+    first_recipe_id = plan.days[0].meals[0].recipe_id
     recipe = planner_client.get(f"/api/recipes/{first_recipe_id}").json()
     household = planner_client.get("/api/household").json()
     ingredient = recipe["ingredients"][0]
@@ -180,18 +178,18 @@ def test_planner_api_returns_typed_errors_for_invalid_lock_and_budget(
     malformed = planner_client.get("/api/meal-plans/not-a-uuid")
     plan = _generate(planner_client)
     dinner = _friday_dinner(plan)
-    planner_client.post(f"/api/planned-meals/{dinner['id']}/lock")
+    planner_client.post(f"/api/planned-meals/{dinner.id}/lock")
     recipes = planner_client.get("/api/recipes").json()
-    replacement = next(recipe for recipe in recipes if recipe["id"] != dinner["recipe_id"])
+    replacement = next(recipe for recipe in recipes if recipe["id"] != dinner.recipe_id)
 
     # When
     locked_replace = planner_client.patch(
-        f"/api/planned-meals/{dinner['id']}",
+        f"/api/planned-meals/{dinner.id}",
         json={"recipe_id": replacement["id"], "servings": 4},
     )
     planner_client.patch("/api/household", json={"monthly_budget_krw": 1})
     over_budget = planner_client.post(
-        f"/api/meal-plans/{plan['id']}/optimize",
+        f"/api/meal-plans/{plan.id}/optimize",
         json={},
     )
 

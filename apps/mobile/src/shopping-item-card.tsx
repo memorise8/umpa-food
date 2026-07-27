@@ -5,6 +5,7 @@ import { formatKrw } from "./formatters";
 import {
   formatQuantity,
   parseActualPrice,
+  priceSourceLabel,
 } from "./shopping-state";
 import { shoppingStyles } from "./shopping.styles";
 import { workspaceStyles as styles } from "./workspace.styles";
@@ -41,6 +42,9 @@ export function ShoppingItemCard({
         <Text style={styles.itemTitle}>{label}</Text>
         <Text style={shoppingStyles.estimate}>
           예상 {formatKrw(item.estimated_price_krw)}
+        </Text>
+        <Text style={styles.itemMeta}>
+          가격 기준 {priceSourceLabel(item.price_source)}
         </Text>
       </View>
       <View style={shoppingStyles.divider} />

@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { priceSourceSchema } from "./price-history-contract";
+
 export const apiErrorCodeSchema = z.string().min(1);
 
 export const apiErrorSchema = z.object({
@@ -109,6 +111,7 @@ export const pantryItemResponseSchema = z.object({
 });
 
 export const generateMealPlanRequestSchema = z.object({
+  period_weeks: z.union([z.literal(1), z.literal(4)]).default(1),
   week_start: z.iso.date(),
 });
 
@@ -135,6 +138,7 @@ export const mealPlanResponseSchema = z.object({
   ),
   household_id: z.string().min(1),
   id: z.string().min(1),
+  period_weeks: z.union([z.literal(1), z.literal(4)]),
   summary: z.object({
     estimated_cost_krw: z.number().int().min(0),
     remaining_budget_krw: z.number().int(),
@@ -216,7 +220,7 @@ export const shoppingListItemResponseSchema = z.object({
   package_unit: z.string().min(1),
   pantry_quantity_used: z.number().min(0),
   position: z.number().int().min(0),
-  price_source: z.string().min(1),
+  price_source: priceSourceSchema,
   purchase_quantity: z.number().positive(),
   required_quantity: z.number().positive(),
   required_unit: z.string().min(1),
@@ -234,27 +238,12 @@ export const shoppingListResponseSchema = z.object({
   total_estimated_price_krw: z.number().int().min(0),
 });
 
-export const purchaseCreateSchema = z.object({
-  actual_price_krw: z.number().int().min(0),
-  idempotency_key: z.string().trim().min(1).max(120),
-  purchased_at: awareDateTimeSchema,
-  quantity: z.number().positive(),
-  shopping_list_item_id: z.string().min(1),
-  unit: z.string().trim().min(1).max(20),
-});
-
-export const purchaseRecordResponseSchema = purchaseCreateSchema.extend({
-  household_id: z.string().min(1),
-  id: z.string().min(1),
-  ingredient_id: z.string().min(1),
-});
-
 export type ApiError = z.infer<typeof apiErrorSchema>;
 export type HealthResponse = z.infer<typeof healthResponseSchema>;
 export type HouseholdPatch = z.infer<typeof householdPatchSchema>;
 export type HouseholdResponse = z.infer<typeof householdResponseSchema>;
 export type IngredientResponse = z.infer<typeof ingredientResponseSchema>;
-export type GenerateMealPlanRequest = z.infer<typeof generateMealPlanRequestSchema>;
+export type GenerateMealPlanRequest = z.input<typeof generateMealPlanRequestSchema>;
 export type MealPlanOptimizationResponse = z.infer<
   typeof mealPlanOptimizationResponseSchema
 >;
@@ -266,10 +255,6 @@ export type PlannedMealPatch = z.infer<typeof plannedMealPatchSchema>;
 export type PlannedMealResponse = z.infer<typeof plannedMealResponseSchema>;
 export type RecipeDetailResponse = z.infer<typeof recipeDetailResponseSchema>;
 export type RecipeSummaryResponse = z.infer<typeof recipeSummaryResponseSchema>;
-export type PurchaseCreate = z.infer<typeof purchaseCreateSchema>;
-export type PurchaseRecordResponse = z.infer<
-  typeof purchaseRecordResponseSchema
->;
 export type ShoppingListCreate = z.infer<typeof shoppingListCreateSchema>;
 export type ShoppingListItemPatch = z.infer<
   typeof shoppingListItemPatchSchema

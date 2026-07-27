@@ -216,6 +216,47 @@ def test_estimate_price_uses_demo_median_without_other_household_prices() -> Non
     assert result == PriceEstimate(amount_krw=1_001, source=PriceSource.DEMO_MEDIAN)
 
 
+def test_estimate_price_characterizes_demo_median_across_full_history() -> None:
+    # Given: demo observations both inside and outside the household history window
+    now = datetime(2026, 7, 23, tzinfo=UTC)
+    request = PriceEstimateRequest(
+        ingredient=PricingIngredient(
+            seed_price_krw=9_999,
+            unit_metadata=IngredientUnitMetadata(
+                grams_per_piece=None,
+                grams_per_milliliter=None,
+            ),
+        ),
+        required_quantity=Quantity(value=100, unit="g"),
+        household_id="home-1",
+        observations=(
+            PriceObservation(
+                1_000,
+                100,
+                "g",
+                None,
+                now - timedelta(days=180),
+                PriceObservationScope.DEMO,
+            ),
+            PriceObservation(
+                3_000,
+                100,
+                "g",
+                None,
+                now - timedelta(days=1),
+                PriceObservationScope.DEMO,
+            ),
+        ),
+        as_of=now,
+    )
+
+    # When: the current fallback behavior estimates the required package
+    result = estimate_price(request)
+
+    # Then: the whole-demo median remains the characterized fallback
+    assert result == PriceEstimate(amount_krw=2_000, source=PriceSource.DEMO_MEDIAN)
+
+
 def test_estimate_price_uses_seed_price_when_demo_price_is_missing() -> None:
     # Given
     now = datetime(2026, 7, 23, tzinfo=UTC)

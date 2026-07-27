@@ -1,5 +1,6 @@
 import type {
   MealPlanResponse,
+  PriceHistoryResponse,
   ShoppingListResponse,
 } from "@umpa-food/shared";
 import { useRef, useState } from "react";
@@ -7,6 +8,7 @@ import { Pressable, Text, View } from "react-native";
 
 import { toPantryRequestError, type ApiClient } from "./api";
 import { formatKrw } from "./formatters";
+import { PriceHistoryCard } from "./price-history-card";
 import { ShoppingItemCard } from "./shopping-item-card";
 import {
   categoryGroups,
@@ -19,6 +21,7 @@ import { workspaceStyles as styles } from "./workspace.styles";
 export type ShoppingScreenClient = Pick<
   ApiClient,
   | "createShoppingList"
+  | "getPriceHistory"
   | "getShoppingList"
   | "recordPurchase"
   | "updateShoppingItem"
@@ -48,6 +51,9 @@ export function ShoppingScreen({
   );
   const [checkBusyId, setCheckBusyId] = useState<string | null>(null);
   const [purchaseBusyId, setPurchaseBusyId] = useState<string | null>(null);
+  const [priceHistory, setPriceHistory] = useState<PriceHistoryResponse | null>(
+    null,
+  );
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const createBusyRef = useRef(false);
   const checkBusyRef = useRef(new Set<string>());
@@ -127,6 +133,15 @@ export function ShoppingScreen({
           return next;
         });
         setStatusMessage("실제 구매가를 예상 합계에 반영했어요.");
+        return client
+          .getPriceHistory(new Date().toISOString())
+          .then(setPriceHistory)
+          .catch((error: unknown) => {
+            const requestError = toPantryRequestError(error);
+            setStatusMessage(
+              `실제 구매가는 반영했지만 가격 기록을 불러오지 못했어요. ${requestError.message}`,
+            );
+          });
       })
       .catch((error: unknown) =>
         setStatusMessage(toPantryRequestError(error).message),
@@ -206,6 +221,7 @@ export function ShoppingScreen({
           {statusMessage}
         </Text>
       ) : null}
+      {priceHistory ? <PriceHistoryCard history={priceHistory} /> : null}
       {Array.from(categoryGroups(state.list)).map(([category, items]) => (
         <View key={category} style={shoppingStyles.category}>
           <Text accessibilityRole="header" style={styles.sectionTitle}>

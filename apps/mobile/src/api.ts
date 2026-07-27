@@ -11,6 +11,7 @@ import {
   pantryItemResponseSchema,
   plannedMealPatchSchema,
   plannedMealResponseSchema,
+  priceHistoryResponseSchema,
   purchaseCreateSchema,
   purchaseRecordResponseSchema,
   recipeDetailResponseSchema,
@@ -32,6 +33,7 @@ import type {
   PantryItemResponse,
   PlannedMealPatch,
   PlannedMealResponse,
+  PriceHistoryResponse,
   PurchaseCreate,
   PurchaseRecordResponse,
   RecipeDetailResponse,
@@ -351,6 +353,13 @@ export class ApiClient {
       .post("api/purchases", { json: purchaseCreateSchema.parse(input) })
       .json<unknown>();
     return purchaseRecordResponseSchema.parse(payload);
+  }
+
+  public async getPriceHistory(asOf: string): Promise<PriceHistoryResponse> {
+    const payload = await this.client
+      .get("api/price-history", { searchParams: { as_of: asOf } })
+      .json<unknown>();
+    return priceHistoryResponseSchema.parse(payload);
   }
 }
 

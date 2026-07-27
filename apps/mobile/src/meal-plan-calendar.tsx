@@ -3,12 +3,12 @@ import type {
   RecipeDetailResponse,
   RecipeSummaryResponse,
 } from "@umpa-food/shared";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
 import { toPantryRequestError, type ApiClient } from "./api";
-import { formatKrw } from "./formatters";
 import { MealPlanDay } from "./meal-plan-day";
+import { MealPlanOverview } from "./meal-plan-overview";
 import {
   findMeal,
   slotLabels,
@@ -17,7 +17,7 @@ import {
   weekdayForMeal,
 } from "./meal-plan-state";
 import { mealPlanStyles as mealStyles } from "./meal-plan.styles";
-import { MealPlanSummaryItem } from "./meal-plan-summary";
+import { MealPlanWeekNavigation } from "./meal-plan-week-navigation";
 import { RecipeDetailCard } from "./recipe-detail-card";
 import { workspaceStyles as styles } from "./workspace.styles";
 
@@ -53,6 +53,7 @@ export function MealPlanCalendar({
   recipes,
 }: MealPlanCalendarProps): React.ReactElement {
   const [detailState, setDetailState] = useState<DetailState>({ kind: "closed" });
+  const [weekIndex, setWeekIndex] = useState(0);
   const [replacementOpen, setReplacementOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const operationRef = useRef(false);
@@ -61,6 +62,8 @@ export function MealPlanCalendar({
     () => new Map(recipes.map((recipe) => [recipe.id, recipe])),
     [recipes],
   );
+  const periodWeeks = plan.period_weeks;
+  const visibleDays = plan.days.slice(weekIndex * 7, weekIndex * 7 + 7);
   const selectedMeal = findMeal(plan, detailState.kind === "closed" ? null : detailState.mealId);
   const totalCookingMinutes = plan.days.reduce(
     (total, day) =>
@@ -72,6 +75,17 @@ export function MealPlanCalendar({
       ),
     0,
   );
+
+  useEffect(() => {
+    setWeekIndex(0);
+    setDetailState({ kind: "closed" });
+  }, [plan.id]);
+
+  const navigateWeek = (nextIndex: number): void => {
+    setWeekIndex(nextIndex);
+    setReplacementOpen(false);
+    setDetailState({ kind: "closed" });
+  };
 
   const openDetail = (meal: Meal): void => {
     setReplacementOpen(false);
@@ -152,38 +166,12 @@ export function MealPlanCalendar({
 
   return (
     <View style={styles.section}>
-      <View accessibilityLabel="주간 식단 요약" style={styles.card}>
-        <Text style={styles.sectionTitle}>이번 주 식단</Text>
-        <View style={mealStyles.summaryGrid}>
-          <MealPlanSummaryItem label="총 조리 시간" value={`${totalCookingMinutes}분`} />
-          <MealPlanSummaryItem
-            label="예상 식비"
-            value={formatKrw(plan.summary.estimated_cost_krw)}
-          />
-          <MealPlanSummaryItem
-            label="주간 예산"
-            value={formatKrw(plan.summary.weekly_budget_krw)}
-          />
-          <MealPlanSummaryItem
-            label="예산 차이"
-            value={`${plan.summary.remaining_budget_krw >= 0 ? "+" : ""}${formatKrw(
-              plan.summary.remaining_budget_krw,
-            )}`}
-          />
-        </View>
-        <Pressable
-          accessibilityLabel="잠금 유지하고 다시 최적화"
-          accessibilityRole="button"
-          accessibilityState={{ busy, disabled: busy }}
-          disabled={busy}
-          onPress={optimize}
-          style={[styles.button, busy ? styles.buttonDisabled : undefined]}
-        >
-          <Text style={styles.buttonText}>
-            {busy ? "식단 최적화 중…" : "잠금 유지하고 다시 최적화"}
-          </Text>
-        </Pressable>
-      </View>
+      <MealPlanOverview
+        busy={busy}
+        onOptimize={optimize}
+        plan={plan}
+        totalCookingMinutes={totalCookingMinutes}
+      />
 
       {optimizationError ? (
         <View accessibilityLiveRegion="polite" style={styles.card}>
@@ -201,8 +189,20 @@ export function MealPlanCalendar({
         </View>
       ) : null}
 
-      <View accessibilityLabel="7일 식단 달력" style={mealStyles.calendar}>
-        {plan.days.map((day) => (
+      {periodWeeks === 4 ? (
+        <MealPlanWeekNavigation
+          onNavigate={navigateWeek}
+          weekIndex={weekIndex}
+        />
+      ) : null}
+
+      <View
+        accessibilityLabel={
+          periodWeeks === 1 ? "7일 식단 달력" : `${weekIndex + 1}주차 7일 식단 달력`
+        }
+        style={mealStyles.calendar}
+      >
+        {visibleDays.map((day) => (
           <MealPlanDay
             day={day}
             key={day.id}

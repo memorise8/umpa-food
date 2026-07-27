@@ -42,12 +42,14 @@ def pantry_api(tmp_path: Path) -> Iterator[PantryApiFixture]:
     seed_database(factory)
     with factory() as session:
         household_id = session.scalar(select(Household.id))
-        ingredient_ids = dict(
+        ingredient_ids: dict[str, str] = dict(
             session.execute(
                 select(Ingredient.canonical_name, Ingredient.id).where(
                     Ingredient.canonical_name.in_(("onion", "egg", "kimchi"))
                 )
-            ).all()
+            )
+            .tuples()
+            .all()
         )
     assert household_id is not None
 

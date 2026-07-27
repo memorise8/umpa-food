@@ -27,6 +27,7 @@ const mealPlan: MealPlanResponse = {
   days: [],
   household_id: household.id,
   id: "00000000-0000-4000-8000-000000000100",
+  period_weeks: 1,
   summary: {
     estimated_cost_krw: 120_000,
     remaining_budget_krw: 80_000,
@@ -54,7 +55,7 @@ const shoppingList = {
       package_unit: "g",
       pantry_quantity_used: 200,
       position: 0,
-      price_source: "seed_default",
+      price_source: "seed",
       purchase_quantity: 1_000,
       required_quantity: 900,
       required_unit: "g",
@@ -74,7 +75,7 @@ const shoppingList = {
       package_unit: "g",
       pantry_quantity_used: 0,
       position: 1,
-      price_source: "seed_default",
+      price_source: "seed",
       purchase_quantity: 600,
       required_quantity: 600,
       required_unit: "g",
@@ -109,6 +110,31 @@ const flush = async (): Promise<void> => {
 
 const renderShopping = async (overrides: Record<string, unknown> = {}) => {
   const createShoppingList = vi.fn(async () => shoppingList);
+  const getPriceHistory = vi.fn(async () => ({
+    as_of: "2026-07-27T00:00:00Z",
+    pantry_signals: [
+      {
+        expires_at: "2026-07-20T00:00:00Z",
+        ingredient_id: "ingredient-onion",
+        ingredient_name: "양파",
+        item_id: "pantry-onion",
+        quantity: 2,
+        status: "expired",
+        unit: "개",
+      },
+    ],
+    purchases: [
+      {
+        actual_price_krw: 6_200,
+        id: "00000000-0000-4000-8000-000000000400",
+        ingredient_id: "ingredient-onion",
+        ingredient_name: "양파",
+        purchased_at: "2026-07-26T13:00:00Z",
+        quantity: 1_000,
+        unit: "g",
+      },
+    ],
+  }));
   const getShoppingList = vi.fn(async () => ({
     ...shoppingList,
     items: shoppingList.items.map((item) => ({
@@ -135,6 +161,7 @@ const renderShopping = async (overrides: Record<string, unknown> = {}) => {
   const client = {
     createShoppingList,
     generateMealPlan: async () => mealPlan,
+    getPriceHistory,
     getRecipe: async () => {
       throw new TypeError("unused");
     },
@@ -168,7 +195,13 @@ const renderShopping = async (overrides: Record<string, unknown> = {}) => {
     await flush();
   });
   return {
-    client: { createShoppingList, getShoppingList, recordPurchase, updateShoppingItem },
+    client: {
+      createShoppingList,
+      getPriceHistory,
+      getShoppingList,
+      recordPurchase,
+      updateShoppingItem,
+    },
     renderer,
   };
 };
@@ -250,8 +283,13 @@ describe("shopping and actual-price flow", () => {
 
     // Then: one idempotent request updates the visible reconciled forecast
     expect(client.recordPurchase).toHaveBeenCalledTimes(1);
+    expect(client.getPriceHistory).toHaveBeenCalledTimes(1);
     expect(renderer.root.findByProps({ children: "₩11,200" })).toBeDefined();
     expect(visibleText(renderer.root)).toContain("+₩188,800");
+    expect(visibleText(renderer.root)).toContain("최근 실제 구매");
+    expect(visibleText(renderer.root)).toContain("양파 · ₩6,200");
+    expect(visibleText(renderer.root)).toContain("폐기 위험");
+    expect(visibleText(renderer.root)).toContain("양파 2개 · 소비기한 지남");
   });
 
   it("keeps an offline shopping failure retryable", async () => {

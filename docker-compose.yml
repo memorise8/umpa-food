@@ -1,0 +1,22 @@
+services:
+  api:
+    image: ghcr.io/astral-sh/uv:0.7.8-python3.12-bookworm-slim
+    working_dir: /workspace
+    command:
+      - sh
+      - -ec
+      - |
+        uv sync --project services/api --active --locked
+        PYTHONPATH=services/api/src .venv/bin/python -m alembic -c services/api/alembic.ini upgrade head
+        PYTHONPATH=services/api/src .venv/bin/python -m app.seed
+        exec env PYTHONPATH=services/api/src .venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+    environment:
+      API_DATABASE_URL: sqlite:///./data/umpa-food.db
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./:/workspace
+      - umpa-food-venv:/workspace/.venv
+
+volumes:
+  umpa-food-venv:

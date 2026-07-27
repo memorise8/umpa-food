@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
@@ -16,6 +16,7 @@ class GenerateMealPlanRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     week_start: date
+    period_weeks: Literal[1, 4] = 1
 
     @model_validator(mode="after")
     def validate_week_start(self) -> Self:
@@ -62,6 +63,7 @@ class MealPlanApiResponse(BaseModel):
     id: str
     household_id: str
     week_start: date
+    period_weeks: Literal[1, 4]
     days: list[MealPlanDayResponse]
     summary: MealPlanCostSummary
 

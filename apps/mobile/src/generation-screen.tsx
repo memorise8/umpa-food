@@ -13,6 +13,19 @@ import type { MealPlanCalendarClient } from "./meal-plan-calendar";
 import { ShoppingScreen, type ShoppingScreenClient } from "./shopping-screen";
 import { workspaceStyles as styles } from "./workspace.styles";
 
+type PlanningPeriodWeeks = 1 | 4;
+
+const periodCopy = {
+  1: {
+    confirmation: "일주일 식단을 새로 생성할까요?",
+    ready: "일주일 식단을 준비했어요.",
+  },
+  4: {
+    confirmation: "4주 식단을 새로 생성할까요?",
+    ready: "4주 식단을 준비했어요.",
+  },
+} as const;
+
 type GenerationScreenProps = {
   readonly client: MealPlanCalendarClient & ShoppingScreenClient &
     Pick<ApiClient, "generateMealPlan" | "listRecipes">;
@@ -32,6 +45,7 @@ export function GenerationScreen({
 }: GenerationScreenProps): React.ReactElement {
   const initialWeek = useMemo(nextMonday, []);
   const [weekStart, setWeekStart] = useState(initialWeek);
+  const [periodWeeks, setPeriodWeeks] = useState<PlanningPeriodWeeks>(1);
   const [isConfirming, setConfirming] = useState(false);
   const [isGenerating, setGenerating] = useState(false);
   const [plan, setPlan] = useState<MealPlanResponse | null>(null);
@@ -44,7 +58,7 @@ export function GenerationScreen({
     setGenerating(true);
     setMessage(null);
     void Promise.all([
-      client.generateMealPlan({ week_start: weekStart }),
+      client.generateMealPlan({ period_weeks: periodWeeks, week_start: weekStart }),
       client.listRecipes(),
     ])
       .then(([generated, recipeCatalog]) => {
@@ -53,7 +67,7 @@ export function GenerationScreen({
         setMessage(
           generated.days.length === 0
             ? "생성된 식사가 없어요. 조건을 조정한 뒤 다시 시도해 주세요."
-            : "일주일 식단을 준비했어요.",
+            : periodCopy[periodWeeks].ready,
         );
       })
       .catch((error: unknown) => {
@@ -67,7 +81,7 @@ export function GenerationScreen({
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>식단 조건</Text>
         <Text style={styles.description}>
-          가족 설정과 팬트리로{"\n"}다음 일주일을 준비해요.
+          가족 설정과 팬트리로{"\n"}다음 1주 또는 4주를 준비해요.
         </Text>
       </View>
       <View style={styles.card}>
@@ -82,6 +96,33 @@ export function GenerationScreen({
       </View>
       <View style={styles.card}>
         <View style={styles.field}>
+          <Text style={styles.label}>계획 기간</Text>
+          <View style={styles.actionRow}>
+            {([1, 4] as const).map((weeks) => {
+              const selected = weeks === periodWeeks;
+              return (
+                <Pressable
+                  accessibilityLabel={`${weeks}주 선택`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  key={weeks}
+                  onPress={() => setPeriodWeeks(weeks)}
+                  style={[styles.choice, selected ? styles.choiceSelected : undefined]}
+                >
+                  <Text
+                    style={[
+                      styles.choiceText,
+                      selected ? styles.choiceTextSelected : undefined,
+                    ]}
+                  >
+                    {weeks}주
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+        <View style={styles.field}>
           <Text style={styles.label}>시작 월요일</Text>
           <TextInput
             accessibilityLabel="식단 시작 월요일"
@@ -92,7 +133,7 @@ export function GenerationScreen({
           />
         </View>
         <Pressable
-          accessibilityLabel="1주 식단 생성하기"
+          accessibilityLabel={`${periodWeeks}주 식단 생성하기`}
           accessibilityRole="button"
           disabled={isGenerating}
           onPress={() => setConfirming(true)}
@@ -103,15 +144,15 @@ export function GenerationScreen({
           ]}
         >
           <Text style={styles.buttonText}>
-            {isGenerating ? "식단 생성 중…" : "1주 식단 생성하기"}
+            {isGenerating ? "식단 생성 중…" : `${periodWeeks}주 식단 생성하기`}
           </Text>
         </Pressable>
       </View>
       {isConfirming ? (
         <View accessibilityLiveRegion="polite" style={styles.card}>
-          <Text style={styles.itemTitle}>일주일 식단을 새로 생성할까요?</Text>
+          <Text style={styles.itemTitle}>{periodCopy[periodWeeks].confirmation}</Text>
           <Text style={styles.description}>
-            {weekStart}부터 7일간의 추천을 만들어요.
+            {weekStart}부터 {periodWeeks * 7}일간의 추천을 만들어요.
           </Text>
           <View style={styles.actionRow}>
             <Pressable

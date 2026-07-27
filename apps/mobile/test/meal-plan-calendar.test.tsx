@@ -45,6 +45,7 @@ const makePlan = (fridayLocked = false): MealPlanResponse => ({
   })),
   household_id: household.id,
   id: "00000000-0000-4000-8000-000000000100",
+  period_weeks: 1,
   summary: {
     estimated_cost_krw: 120_000,
     remaining_budget_krw: 80_000,

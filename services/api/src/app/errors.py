@@ -9,6 +9,7 @@ from starlette.exceptions import HTTPException
 from app.services.meal_plans import (
     HouseholdServingsMismatchError,
     LockedMealMutationError,
+    MealPlanRegenerationBlockedError,
 )
 from app.services.planner_api import OverBudgetError, PlannerResourceNotFoundError
 
@@ -114,6 +115,26 @@ def install_error_handlers(app: FastAPI) -> None:
                 code="LOCKED_MEAL",
                 message="Locked meal cannot be replaced",
                 details={"planned_meal_id": exception.planned_meal_id},
+            )
+        )
+        return JSONResponse(
+            status_code=HTTPStatus.CONFLICT,
+            content=envelope.model_dump(),
+        )
+
+    @app.exception_handler(MealPlanRegenerationBlockedError)
+    async def handle_regeneration_blocked(
+        _request: Request,
+        exception: MealPlanRegenerationBlockedError,
+    ) -> JSONResponse:
+        envelope = ErrorEnvelope(
+            error=ErrorBody(
+                code="MEAL_PLAN_REGENERATION_BLOCKED",
+                message="Committed meal plan cannot be regenerated",
+                details={
+                    "meal_plan_id": exception.meal_plan_id,
+                    "reason": exception.reason,
+                },
             )
         )
         return JSONResponse(
