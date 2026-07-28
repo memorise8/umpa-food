@@ -33,7 +33,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./data/umpa-food.db"
     cors_origins: tuple[str, ...] = ()
     openai_base_url: OptionalHttpUrl = Field(default=None, validation_alias="OPENAI_BASE_URL")
-    openai_model: str = Field(default="gpt-5.6-terra", validation_alias="OPENAI_MODEL")
+    openai_model: str = Field(default="gpt-5.6-luna", validation_alias="OPENAI_MODEL")
     openai_api_key: SecretStr | None = Field(
         default=None,
         validation_alias="OPENAI_API_KEY",

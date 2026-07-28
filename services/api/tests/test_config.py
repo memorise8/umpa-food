@@ -65,6 +65,19 @@ def test_ai_backend_is_disabled_when_base_url_is_not_configured(
     assert settings.openai_client_base_url is None
 
 
+def test_openai_model_defaults_to_luna_when_unset(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Given
+    monkeypatch.delenv("OPENAI_MODEL", raising=False)
+
+    # When
+    settings = Settings()
+
+    # Then
+    assert settings.openai_model == "gpt-5.6-luna"
+
+
 def test_local_ai_backend_is_enabled_without_api_key(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -78,5 +91,6 @@ def test_local_ai_backend_is_enabled_without_api_key(
 
     # Then
     assert settings.ai_enabled is True
+    assert settings.openai_model == "local-compatible-model"
     assert settings.openai_api_key is None
     assert settings.openai_client_base_url == "http://127.0.0.1:9999/v1"
