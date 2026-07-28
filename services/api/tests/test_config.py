@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import pytest
 from sqlalchemy import text
 
 from app.config import Environment, Settings
@@ -46,3 +47,36 @@ def test_sync_sqlite_engine_executes_query(tmp_path: Path) -> None:
     # Then
     assert value == 1
     engine.dispose()
+
+
+def test_ai_backend_is_disabled_when_base_url_is_not_configured(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Given
+    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    settings = Settings()
+
+    # When
+    enabled = settings.ai_enabled
+
+    # Then
+    assert enabled is False
+    assert settings.openai_client_base_url is None
+
+
+def test_local_ai_backend_is_enabled_without_api_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Given
+    monkeypatch.setenv("OPENAI_BASE_URL", "http://0.0.0.0:9999/v1")
+    monkeypatch.setenv("OPENAI_MODEL", "local-compatible-model")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+
+    # When
+    settings = Settings()
+
+    # Then
+    assert settings.ai_enabled is True
+    assert settings.openai_api_key is None
+    assert settings.openai_client_base_url == "http://127.0.0.1:9999/v1"

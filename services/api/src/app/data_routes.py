@@ -15,6 +15,7 @@ from app.data_schemas import (
     RecipeIngredientResponse,
     RecipeSummaryResponse,
 )
+from app.meal_change_routes import create_meal_change_router
 from app.models import (
     Household,
     HouseholdMember,
@@ -25,16 +26,21 @@ from app.models import (
 )
 from app.pantry_routes import create_pantry_router
 from app.planner_routes import create_planner_router
+from app.services.ai_adapter import OpenAIIntentAdapter
 from app.shopping_routes import create_shopping_router
 
 
-def create_data_router(factory: sessionmaker[Session]) -> APIRouter:
+def create_data_router(
+    factory: sessionmaker[Session],
+    intent_adapter: OpenAIIntentAdapter | None = None,
+) -> APIRouter:
     router = APIRouter(prefix="/api")
     router.include_router(_create_household_router(factory))
     router.include_router(_create_ingredient_router(factory))
     router.include_router(_create_recipe_router(factory))
     router.include_router(create_pantry_router(factory))
     router.include_router(create_planner_router(factory))
+    router.include_router(create_meal_change_router(factory, intent_adapter))
     router.include_router(create_shopping_router(factory))
     return router
 

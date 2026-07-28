@@ -59,8 +59,10 @@ extension boundaries are in [Architecture](docs/architecture.md),
 - The app uses one seeded demo household; authentication, multi-tenant access
   control, hosted PostgreSQL/Supabase, and RLS policies are not implemented.
 - Pricing is a deterministic local estimate, not a live retailer quote.
-- There is no AI runtime integration. `OPENAI_*` entries are reserved and can
-  stay blank; no key is required for seed, test, API, or demo use.
+- The server has an optional, schema-validated intent adapter, but no client
+  bundle contains provider configuration. Leaving `OPENAI_BASE_URL` blank
+  keeps the adapter deterministic; no key is required for seed, test, API, or
+  demo use.
 - The Coupang extension package is a placeholder only. There is no extension
   manifest, page scraping, cart action, checkout, payment, or order automation.
 - Docker Compose is an optional local adapter, not a production deployment.

@@ -102,6 +102,9 @@ const renderGenerated = async (
     throw new TypeError("Friday dinner fixture is missing");
   }
   const client = {
+    changeMealPlan: async () => {
+      throw new TypeError("not changed");
+    },
     generateMealPlan: async () => makePlan(),
     getRecipe: async () => recipeDetail,
     listRecipes: async () => recipes,

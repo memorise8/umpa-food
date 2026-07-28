@@ -50,6 +50,16 @@ export {
   purchaseCreateSchema,
   purchaseRecordResponseSchema,
 } from "./price-history-contract";
+export {
+  mealChangeIntentSchema,
+  mealPlanChangeRequestSchema,
+  mealPlanChangeResponseSchema,
+  mealPlanSignature,
+} from "./meal-change-contract";
+export type {
+  MealPlanChangeRequest,
+  MealPlanChangeResponse,
+} from "./meal-change-contract";
 export type {
   PantryWasteStatus,
   PriceHistoryResponse,

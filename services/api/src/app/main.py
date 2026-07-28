@@ -9,9 +9,13 @@ from app.data_routes import create_data_router
 from app.database import create_database_engine, create_session_factory
 from app.errors import UnsupportedUnitConversionError, install_error_handlers
 from app.schemas import HealthResponse, UnitConversionRequest
+from app.services.ai_adapter import OpenAIIntentAdapter
 
 
-def create_app(factory: sessionmaker[Session] | None = None) -> FastAPI:
+def create_app(
+    factory: sessionmaker[Session] | None = None,
+    intent_adapter: OpenAIIntentAdapter | None = None,
+) -> FastAPI:
     settings = get_settings()
     session_factory = factory or create_session_factory(create_database_engine(settings))
     application = FastAPI(title="Umpa Food API", version=version("umpa-food-api"))
@@ -23,7 +27,7 @@ def create_app(factory: sessionmaker[Session] | None = None) -> FastAPI:
         allow_headers=["*"],
     )
     install_error_handlers(application)
-    application.include_router(create_data_router(session_factory))
+    application.include_router(create_data_router(session_factory, intent_adapter))
 
     @application.get("/health")
     def health() -> HealthResponse:

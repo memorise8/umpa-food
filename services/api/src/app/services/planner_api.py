@@ -154,41 +154,55 @@ def read_plan(
     with factory() as session:
         household, preference = demo_household(session)
         plan = owned_plan(session, household.id, meal_plan_id)
-        session.refresh(plan, attribute_names=["days"])
-        for day in plan.days:
-            session.refresh(day, attribute_names=["meals"])
-        costs = _recipe_costs(session)
-        estimated = sum(costs[meal.recipe_id] for day in plan.days for meal in day.meals)
-        budget = preference.monthly_budget_krw // WEEKS_PER_MONTH
-        period_weeks = stored_period_weeks(len(plan.days))
-        return MealPlanApiResponse(
-            id=plan.id,
-            household_id=plan.household_id,
-            week_start=plan.week_start,
-            period_weeks=period_weeks,
-            days=[
-                MealPlanDayResponse(
-                    id=day.id,
-                    plan_date=day.plan_date,
-                    meals=[
-                        PlannedMealResponse(
-                            id=meal.id,
-                            recipe_id=meal.recipe_id,
-                            slot=MealSlot(meal.slot),
-                            servings=meal.servings,
-                            locked=meal.locked,
-                        )
-                        for meal in day.meals
-                    ],
-                )
-                for day in plan.days
-            ],
-            summary=MealPlanCostSummary(
-                estimated_cost_krw=estimated,
-                weekly_budget_krw=budget,
-                remaining_budget_krw=budget * period_weeks - estimated,
-            ),
-        )
+        return plan_response(session, plan, preference)
+
+
+def plan_response(
+    session: Session,
+    plan: MealPlan,
+    preference: UserPreference,
+    *,
+    weekly_budget_krw: int | None = None,
+) -> MealPlanApiResponse:
+    session.refresh(plan, attribute_names=["days"])
+    for day in plan.days:
+        session.refresh(day, attribute_names=["meals"])
+    costs = _recipe_costs(session)
+    estimated = sum(costs[meal.recipe_id] for day in plan.days for meal in day.meals)
+    budget = (
+        preference.monthly_budget_krw // WEEKS_PER_MONTH
+        if weekly_budget_krw is None
+        else weekly_budget_krw
+    )
+    period_weeks = stored_period_weeks(len(plan.days))
+    return MealPlanApiResponse(
+        id=plan.id,
+        household_id=plan.household_id,
+        week_start=plan.week_start,
+        period_weeks=period_weeks,
+        days=[
+            MealPlanDayResponse(
+                id=day.id,
+                plan_date=day.plan_date,
+                meals=[
+                    PlannedMealResponse(
+                        id=meal.id,
+                        recipe_id=meal.recipe_id,
+                        slot=MealSlot(meal.slot),
+                        servings=meal.servings,
+                        locked=meal.locked,
+                    )
+                    for meal in day.meals
+                ],
+            )
+            for day in plan.days
+        ],
+        summary=MealPlanCostSummary(
+            estimated_cost_krw=estimated,
+            weekly_budget_krw=budget,
+            remaining_budget_krw=budget * period_weeks - estimated,
+        ),
+    )
 
 
 def demo_household(session: Session) -> tuple[Household, UserPreference]:

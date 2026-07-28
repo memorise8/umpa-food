@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, JsonValue
 from starlette.exceptions import HTTPException
 
+from app.services.meal_change import StaleMealPlanError
 from app.services.meal_plans import (
     HouseholdServingsMismatchError,
     LockedMealMutationError,
@@ -202,5 +203,26 @@ def install_error_handlers(app: FastAPI) -> None:
         )
         return JSONResponse(
             status_code=HTTPStatus.INTERNAL_SERVER_ERROR,
+            content=envelope.model_dump(),
+        )
+
+    _install_stale_meal_plan_handler(app)
+
+
+def _install_stale_meal_plan_handler(app: FastAPI) -> None:
+    @app.exception_handler(StaleMealPlanError)
+    async def handle_stale_meal_plan(
+        _request: Request,
+        exception: StaleMealPlanError,
+    ) -> JSONResponse:
+        envelope = ErrorEnvelope(
+            error=ErrorBody(
+                code="STALE_MEAL_PLAN",
+                message="Meal plan changed since it was displayed",
+                details={"meal_plan_id": exception.meal_plan_id},
+            )
+        )
+        return JSONResponse(
+            status_code=HTTPStatus.CONFLICT,
             content=envelope.model_dump(),
         )

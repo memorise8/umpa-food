@@ -100,6 +100,7 @@ INGREDIENTS: Final[tuple[IngredientSeed, ...]] = (
     ),
     IngredientSeed("kimchi", "김치", "반찬", "g", 12000),
     IngredientSeed("vegetables", "혼합 채소", "채소", "g", 4500),
+    IngredientSeed("cabbage", "양배추", "채소", "g", 3000),
     IngredientSeed("beef", "소고기", "육류", "g", 16000),
     IngredientSeed("pork", "돼지고기", "육류", "g", 12000),
     IngredientSeed("chicken", "닭고기", "육류", "g", 11000),
@@ -146,6 +147,7 @@ _RECIPE_QUANTITY_BY_UNIT: Final = {"g": 200.0, "개": 4.0, "모": 2.0, "장": 4.
 
 
 _BASES: Final = {
+    "야채볶음밥": ("rice", "cabbage", "egg"),
     "제육볶음": ("pork", "vegetables", "sauce"),
     "돼지간장불고기": ("pork", "vegetables", "sauce"),
     "소불고기": ("beef", "vegetables", "sauce"),

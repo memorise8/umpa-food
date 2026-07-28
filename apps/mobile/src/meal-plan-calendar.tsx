@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
 import { toPantryRequestError, type ApiClient } from "./api";
+import { MealChangePanel } from "./meal-change-panel";
 import { MealPlanDay } from "./meal-plan-day";
 import { MealPlanOverview } from "./meal-plan-overview";
 import {
@@ -30,6 +31,7 @@ type MealPlanCalendarProps = {
 
 export type MealPlanCalendarClient = Pick<
   ApiClient,
+  | "changeMealPlan"
   | "getRecipe"
   | "lockPlannedMeal"
   | "optimizeMealPlan"
@@ -171,6 +173,11 @@ export function MealPlanCalendar({
         onOptimize={optimize}
         plan={plan}
         totalCookingMinutes={totalCookingMinutes}
+      />
+      <MealChangePanel
+        client={client}
+        onPlanChange={onPlanChange}
+        plan={plan}
       />
 
       {optimizationError ? (

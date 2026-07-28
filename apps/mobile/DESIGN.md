@@ -88,6 +88,13 @@ Cards use a 24px radius and padding; pill actions use a 24px radius, fields use 
 - **Safety**: lock and optimize actions are disabled while a request is active. A failed or infeasible optimization keeps the last visible plan intact and exposes a Korean retry action.
 - **Accessibility**: every slot label names weekday, meal time, and recipe; selected/locked/busy states are programmatic; status and error regions announce politely; focus stays on the same document after inline state changes.
 
+### Natural-language meal change
+
+- **Structure**: one labeled multiline request field, a single submit action, server guidance, and a compact before/after cost and named-meal diff.
+- **States**: empty guidance, submitting, applied diff, safe no-op, stale/offline failure, and malformed request recovery.
+- **Safety**: the action is disabled while active, no AI key is collected on device, and any failure keeps the visible plan unchanged.
+- **Accessibility**: the field and action have explicit Korean labels; busy and disabled states are programmatic; guidance and errors announce politely.
+
 ### Shopping category, item, and purchase editor
 
 - **Structure**: one estimate/budget summary precedes category groups; each ingredient card names pantry use, required amount, shortage, package rounding, purchase amount, excluded keywords, and estimate before its check control and actual-price editor.

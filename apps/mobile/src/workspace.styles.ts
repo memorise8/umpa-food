@@ -82,6 +82,11 @@ export const workspaceStyles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
+  inputFocused: {
+    borderColor: colors.accentPrimary,
+    borderWidth: sizes.tabStroke,
+    outlineWidth: 0,
+  },
   itemMeta: { color: colors.textSecondary, ...typography.label },
   itemTitle: {
     color: colors.textPrimary,

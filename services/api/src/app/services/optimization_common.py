@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import Final
+from typing import Final, assert_never
 
 from app.meal_plan_schemas import DAYS_PER_WEEK, MealSlot, PlannedMealContract
 from app.services.meal_plans import (
@@ -37,6 +37,26 @@ def planning_slots(request: OptimizationRequest) -> tuple[PlanningSlot, ...] | N
     for day_offset in range(request.period_weeks * DAYS_PER_WEEK):
         plan_date = request.week_start + timedelta(days=day_offset)
         for slot in SLOT_ORDER:
+            locked_id = next(
+                (
+                    locked.recipe_id
+                    for locked in request.locked_meals
+                    if locked.plan_date == plan_date and locked.slot is slot
+                ),
+                None,
+            )
+            if locked_id is not None:
+                locked_candidate = by_id.get(locked_id)
+                if locked_candidate is None:
+                    return None
+                slots.append(
+                    PlanningSlot(
+                        day_offset=day_offset,
+                        slot=slot,
+                        candidates=(locked_candidate,),
+                    )
+                )
+                continue
             result = eligible_recipes(
                 RecipeEligibilityRequest(
                     plan_date=plan_date,
@@ -53,21 +73,11 @@ def planning_slots(request: OptimizationRequest) -> tuple[PlanningSlot, ...] | N
                     candidates = tuple(by_id[candidate.recipe_id] for candidate in eligible)
                 case InfeasibleRecipeEligibility():
                     return None
+                case unreachable:
+                    assert_never(unreachable)
             if request.breakfast_simple and slot is MealSlot.BREAKFAST:
                 candidates = tuple(
                     candidate for candidate in candidates if candidate.simple_breakfast
-                )
-            locked_id = next(
-                (
-                    locked.recipe_id
-                    for locked in request.locked_meals
-                    if locked.plan_date == plan_date and locked.slot is slot
-                ),
-                None,
-            )
-            if locked_id is not None:
-                candidates = tuple(
-                    candidate for candidate in candidates if candidate.recipe.recipe_id == locked_id
                 )
             if not candidates:
                 return None

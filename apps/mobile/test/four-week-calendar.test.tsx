@@ -55,6 +55,9 @@ describe("four-week meal plan navigation", () => {
     // Given: the caregiver selects the four-week planning period
     const generateMealPlan = vi.fn(async () => plan);
     const client = {
+      changeMealPlan: async () => {
+        throw new TypeError("not changed");
+      },
       generateMealPlan,
       getRecipe: async () => {
         throw new TypeError("not opened");

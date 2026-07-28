@@ -5,6 +5,9 @@ import {
   householdResponseSchema,
   ingredientResponseSchema,
   mealPlanOptimizationResponseSchema,
+  mealPlanChangeRequestSchema,
+  mealPlanChangeResponseSchema,
+  mealPlanSignature,
   mealPlanResponseSchema,
   pantryItemCreateSchema,
   pantryItemPatchSchema,
@@ -27,6 +30,7 @@ import type {
   HouseholdResponse,
   IngredientResponse,
   MealPlanOptimizationResponse,
+  MealPlanChangeResponse,
   MealPlanResponse,
   PantryItemCreate,
   PantryItemPatch,
@@ -284,6 +288,22 @@ export class ApiClient {
       .post(`api/meal-plans/${id}/optimize`, { json: {} })
       .json<unknown>();
     return mealPlanOptimizationResponseSchema.parse(payload);
+  }
+
+  public async changeMealPlan(
+    id: string,
+    text: string,
+    plan: MealPlanResponse,
+  ): Promise<MealPlanChangeResponse> {
+    const payload = await this.client
+      .post(`api/meal-plans/${id}/change`, {
+        json: mealPlanChangeRequestSchema.parse({
+          expected_plan_signature: mealPlanSignature(plan),
+          text,
+        }),
+      })
+      .json<unknown>();
+    return mealPlanChangeResponseSchema.parse(payload);
   }
 
   public async lockPlannedMeal(id: string): Promise<PlannedMealResponse> {

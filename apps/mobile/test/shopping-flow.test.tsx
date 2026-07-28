@@ -159,6 +159,9 @@ const renderShopping = async (overrides: Record<string, unknown> = {}) => {
     unit: "g",
   }));
   const client = {
+    changeMealPlan: async () => {
+      throw new TypeError("not changed");
+    },
     createShoppingList,
     generateMealPlan: async () => mealPlan,
     getPriceHistory,

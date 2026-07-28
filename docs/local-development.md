@@ -92,11 +92,13 @@ active settings are `API_ENVIRONMENT` (`development` or `production`),
 must be a JSON array such as `["https://app.example.com"]`; development uses
 the fixed localhost origins in source.
 
-`OPENAI_API_KEY` and `OPENAI_MODEL` remain in `.env.example` as reserved,
-backward-compatible placeholders. No application module reads them and no API
-request is sent to an AI provider. Leave the key blank or unset: seed, tests,
-planning, shopping, and the demo API use deterministic local code. Never put a
-real secret in `EXPO_PUBLIC_*`, source control, screenshots, or test output.
+The optional intent adapter reads `OPENAI_BASE_URL`, `OPENAI_MODEL`, optional
+`OPENAI_API_KEY`, and `OPENAI_TIMEOUT_SECONDS`. Leave the base URL blank to
+disable provider calls; seed, planning, shopping, and the demo API continue to
+use deterministic local code. A local OpenAI-compatible service may leave the
+key blank. When a service is configured to listen on `0.0.0.0`, the adapter
+connects through `127.0.0.1` while preserving the documented setting. Never put
+a real secret in `EXPO_PUBLIC_*`, source control, screenshots, or test output.
 
 ## Verification
 
